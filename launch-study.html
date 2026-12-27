@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guest Checkout · Motion study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fbfcfa;color:#09100e;font:16px Arial,sans-serif;--ink:#09100e;--lime:#ceff39;--rule:#d6dfd9;--ease:cubic-bezier(.2,.8,.2,1)}
+main,header,footer{width:min(94%,1540px);margin:auto}header,footer,.bar,.controls,.switch,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:68px;border-bottom:1px solid var(--rule)}.brand{display:flex;align-items:center;gap:10px;font-size:18px;letter-spacing:-.5px}.brand svg{width:32px}
+.mono,small,button{font:12px/1.35 'Courier New',monospace}small,.mono{text-transform:uppercase;letter-spacing:.045em}small{display:inline-block;padding:5px 9px;background:var(--ink);color:white}small:before{content:"";display:inline-block;width:7px;height:7px;background:var(--lime);margin-right:8px}
+.intro{display:grid;grid-template-columns:2.4fr 1fr;align-items:end;padding:clamp(26px,4vw,68px) 0 26px;gap:26px}h1,h2,p{margin:0;font-weight:400}h1{font-size:clamp(44px,5.7vw,92px);letter-spacing:-.066em;line-height:1.02;margin:14px 0 0}h1 span{color:#66716b}
+.intro p{border-left:1px solid var(--rule);padding:6px 0 6px 20px;line-height:1.5;max-width:420px}
+.bar{border-block:1px solid var(--rule);padding:10px 0;flex-wrap:wrap}.controls{flex-wrap:wrap}
+button{cursor:pointer;color:inherit;background:transparent;border:1px solid var(--rule);padding:10px 14px;font:15px Arial,sans-serif;min-height:42px}button:focus-visible{outline:3px solid #165deb;outline-offset:3px}button:hover{background:#eef3ec}
+.switch{background:#e9eee9;gap:0;position:relative}.switch:before{content:"";position:absolute;inset:3px 50% 3px 3px;background:var(--lime);transition:transform .22s var(--ease)}.switch:has(button:last-child[aria-pressed=true]):before{transform:translateX(calc(100% + 0px))}.switch button{border:0;position:relative;width:116px;background:none}
+.study{display:grid;grid-template-columns:43% 57%;align-items:center;margin:26px 0 32px}
+.stack{position:relative;width:100%;max-width:630px;aspect-ratio:550/422;margin:auto}.stack svg{display:block;width:100%;height:100%;overflow:visible}
+.plate{transform:translateX(0);opacity:.54;transition:transform .28s var(--ease),opacity .2s}.plate.active{transform:translateX(20px);opacity:1}.plate path{pointer-events:visiblePainted}.plate{cursor:pointer}
+.keys{position:absolute;left:0;top:0;width:27%;height:100%}.keys button{position:absolute;left:0;transform:translateY(-50%);border:none;padding:6px 9px;text-align:left;white-space:nowrap;font-size:clamp(13px,1.16vw,18px);transition:background .16s}.keys button:before{content:"";display:inline-block;width:7px;height:7px;background:var(--dot);margin-right:8px}.keys button[aria-pressed=true]{background:var(--ink);color:white}
+article{background:var(--tint);color:var(--fg);padding:clamp(18px,2.2vw,36px);position:relative;overflow:hidden}h2{font-size:clamp(34px,3.3vw,58px);letter-spacing:-.055em;margin:10px 0 8px}
+#desc{line-height:1.4;min-height:3em;max-width:60ch}.terminal{background:var(--ink);color:#fbfcfa;padding:18px;margin:12px 0 18px;min-height:210px}.terminal .mono{color:var(--lime);padding-bottom:12px}.row{padding:10px 0;border-top:1px solid #34413b;font-size:15px}.row b{font:14px monospace;color:#d7e2dc;text-align:right}
+.blocks{display:flex;gap:4px;margin:13px 0 2px}.blocks i{flex:1;height:15px;background:var(--lime);transform-origin:left;animation:reveal .28s var(--ease) both}.blocks .late{background:repeating-linear-gradient(135deg,#ff9067 0 4px,#58201c 4px 6px)}
+#note{font-size:15px;line-height:1.45}.progress{position:absolute;height:3px;top:0;left:0;width:100%;transform-origin:left;background:var(--fg);animation:reveal 5.5s linear both}
+@keyframes reveal{from{transform:scaleX(0)}}@keyframes enter{from{opacity:.35;transform:translateY(5px)}}.enter{animation:enter .22s var(--ease)}
+footer{border-top:1px solid var(--rule);padding:18px 0 30px;color:#46544b;font-size:14px;line-height:1.45}
+@media(max-width:900px){.study,.intro{grid-template-columns:1fr}.stack{max-width:470px}.intro p{padding:0;border:none;max-width:none}.intro{gap:12px}.bar{gap:10px}.study{margin-top:8px}.keys button{font-size:14px}.brand{font-size:16px}header .mono{font-size:10px}.row{font-size:14px}.row b{font-size:13px}}
+@media(max-width:520px){.stack{display:flex;flex-direction:column-reverse;aspect-ratio:auto}.stack svg{width:100%;height:200px}.keys{width:100%;display:flex;flex-wrap:wrap;justify-content:center;padding:6px 0 12px}.keys button{position:static;transform:none;min-height:44px}.switch button{width:100px}.controls{gap:6px}.terminal{padding:12px}.row{gap:6px}footer{display:block}.bar>button{min-height:44px}h1{font-size:40px}header .mono{max-width:94px;text-align:right}.guide{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.progress{display:none}}
+</style></head><body>
+<header><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M0 0H32V32H0Z" fill="#09100e"/><path d="m6 12 10-5 10 5-10 5zm0 6 10 5 10-5v3l-10 5-10-5z" fill="#ceff39"/></svg>Guest Checkout</div><span class="mono">Design study / 01</span></header>
+<main><section class="intro"><div><small>Release review · Mar 2027</small><h1>Can we ship Friday?<br><span id="answer">One workday late.</span></h1></div><p>Mina reported a delay in the partner sandbox. Select a layer to trace its impact, or test an earlier API handoff.</p></section>
+<div class="bar"><div class="controls"><span class="mono">API handoff</span><div class="switch" role="group" aria-label="API handoff"><button aria-pressed="true">Mar 9</button><button aria-pressed="false">Mar 8</button></div></div><button id="tour">Start tour ↗</button></div>
+<div class="study"><div class="stack"><svg id="drawing" aria-hidden="true" viewBox="0 0 550 422"></svg><div class="keys" role="group" aria-label="Review layer"></div></div>
+<article id="detail" aria-live="polite" aria-atomic="true"></article></div></main>
+<footer><span>Illustrative data only. Both scenarios leave the March 12 commitment unchanged.</span><span class="mono">No writes · Offline</span></footer>
+<script>
+const $=s=>document.querySelector(s), keys=$('.keys'),svg=$('#drawing'),detail=$('#detail'), tour=$('#tour')
+const names=['Brief','Evidence','Work','Impact','Decision'],colors=['#cbff37','#f7ce29','#23e6a4','#2453d6','#421471'],sides=['#7da025','#bc8210','#009569','#113690','#260943']
+let selected=3,early=false,timer=null
+function box(x,y,w,h,c,d){const b=w*.48;return '<g transform="translate('+x+' '+y+')"><path fill="'+d+'" d="M-'+w+' 0v'+h+'l'+w+' '+b+'v-'+h+'Z"/><path fill="'+d+'" d="M'+w+' 0v'+h+'l-'+w+' '+b+'v-'+h+'Z"/><path opacity=".23" d="M'+w+' 0v'+h+'l-'+w+' '+b+'v-'+h+'Z"/><path fill="'+c+'" stroke="#fff" stroke-width="1.3" d="M-'+w+' 0 0 -'+b+' '+w+' 0 0 '+b+'Z"/></g>'}
+names.forEach((name,i)=>{
+const y=88+59*i,btn=document.createElement('button')
+btn.textContent=name;btn.style.cssText='top:'+y/4.22+'%;--dot:'+colors[i];btn.onclick=()=>choose(i);keys.append(btn)
+let glyph=''
+for(let j=0;j<[1,3,5,4,2][i];j++){
+const x=(j-([1,3,5,4,2][i]-1)/2)*35
+glyph+=box(315+x,y-19+x*.48,15,10,'#fff','#c6d3cd')
+}
+svg.insertAdjacentHTML('afterbegin','<g class="plate" data-i="'+i+'"><path class="guide" d="M124 '+y+'H171" stroke="#78877d"/>'+box(315,y,159,10,colors[i],sides[i])+glyph+'</g>')
+})
+svg.onclick=e=>{const p=e.target.closest('.plate');if(p)choose(+p.dataset.i)}
+function stop(){clearTimeout(timer);timer=null;tour.textContent='Start tour ↗';detail.querySelector('.progress')?.remove();detail.setAttribute('aria-live','polite')}
+function choose(i){stop();selected=i;render()}
+function play(){timer=setTimeout(()=>{if(selected===4){stop();return}selected++;play()},5500);tour.textContent='Stop tour ×';detail.setAttribute('aria-live','off');render()}
+tour.onclick=()=>{if(timer)return stop();selected=0;play()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')stop()})
+document.querySelectorAll('.switch button').forEach((b,i)=>b.onclick=()=>{early=!!i;choose(3)})
+function render(){
+const i=selected,api=early?'Mon 8':'Tue 9',ui=early?'Wed 10':'Thu 11',qa=early?'Fri 12':'Mon 15'
+$('#answer').textContent=early?'Yes, with no buffer.':'One workday late.'
+document.querySelectorAll('.switch button').forEach((b,j)=>b.setAttribute('aria-pressed',early===!!j))
+Array.from(keys.children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+svg.querySelectorAll('.plate').forEach(p=>p.classList.toggle('active',+p.dataset.i===i))
+const data=[
+['The launch brief','Ship guest checkout for the partner campaign. Keep mobile Safari in regression.',[['Release target','Fri 12'],['Integration','2 workdays'],['Regression','2 workdays']],'Copy and rollback notes are independent release gates.'],
+['The handoff changed','“The partner sandbox is down. Earliest handoff is Tuesday March 9.”',[['Source','Mina · Mar 2'],['Original handoff','Wed 3'],['Reported estimate','Tue 9']],early?'March 8 is hypothetical. The original report still says March 9.':'An estimate can change the forecast without changing the baseline.'],
+['The critical path','Work starts on the next working day after handoff. Release can happen on the final QA day.',[['API · Mina',api],['UI · Jon',ui],['Regression · Pri',qa]],'Copy stays on March 5. Rollback notes stay on March 9.'],
+['Release impact',early?'An earlier handoff uses all three days of buffer. Any further delay puts Friday at risk.':'The delay uses three days of buffer. The last day of regression falls on Monday.',[['Committed release','Fri 12'],['Earliest release',qa],['Working days late',early?'0':'1']],early?'Three blocks represent three days of buffer used. March 8 is unconfirmed.':'Three lime blocks show buffer used. The striped block is one day beyond the target.'],
+['Review the decision','The lead can keep the target or review the proposed date changes. No approval is recorded in this study.',[['API · Wed 3',api],['UI · Fri 5',ui],['QA · Tue 9',qa],['Release · Fri 12',qa]],early?'Confirm the earlier handoff with Mina before proposing any edits.':'Four dates would change. The actual product requires explicit approval.']
+][i]
+detail.style.cssText='--tint:'+colors[i]+';--fg:'+(i>=3?'white':'#09100e')
+detail.innerHTML=(timer?'<div class="progress"></div>':'')+'<div class="enter"><span class="mono">0'+(i+1)+' / 05 · '+names[i]+'</span><h2>'+data[0]+'</h2><p id="desc">'+data[1]+'</p><div class="terminal"><div class="mono">'+(early?'What if · Mar 8':'Reported · Mar 9')+'</div>'+data[2].map(r=>'<div class="row"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>').join('')+(i===3?'<div class="blocks" aria-hidden="true"><i></i><i style="animation-delay:60ms"></i><i style="animation-delay:120ms"></i>'+(early?'':'<i class="late" style="animation-delay:180ms"></i>')+'</div>':'')+'</div><p id="note">'+data[3]+'</p></div>'
+}
+render()
+</script></body></html>
