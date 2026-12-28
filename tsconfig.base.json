@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": false,
+    "noImplicitOverride": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "@strata/contracts": ["./packages/contracts/src/index.ts"],
+      "@strata/domain": ["./packages/domain/src/index.ts"],
+      "@strata/authz": ["./packages/authz/src/index.ts"],
+      "@strata/db": ["./packages/db/src/index.ts"],
+      "@strata/ai": ["./packages/ai/src/index.ts"],
+      "@strata/fixtures": ["./packages/fixtures/src/index.ts"],
+      "@strata/evals": ["./packages/evals/src/index.ts"],
+      "@strata/ui": ["./packages/ui/src/index.ts"]
+    }
+  }
+}

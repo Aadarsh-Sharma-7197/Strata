@@ -1,0 +1,49 @@
+{
+  "name": "strata",
+  "version": "0.1.0",
+  "private": true,
+  "description": "STRATA — AI Operating System for Teams",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm --workspace @strata/web run dev",
+    "build": "npm --workspace @strata/web run build",
+    "start": "npm --workspace @strata/web run start",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm --workspace @strata/web run typecheck && tsc -b --force",
+    "test": "vitest run",
+    "test:revisions": "vite-node tests/revision-check.ts",
+    "bench:search": "vite-node tests/benchmark-search.ts",
+    "test:watch": "vitest",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "test:a11y": "playwright test tests/e2e/a11y.spec.ts",
+    "eval:fixtures": "vite-node packages/evals/src/run-cli.ts",
+    "seed:demo": "vite-node packages/fixtures/src/seed-cli.ts",
+    "clean": "node -e \"for (const d of ['.next','dist','test-results','playwright-report']) require('fs').rmSync(d,{recursive:true,force:true})\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "@vitest/coverage-v8": "^2.1.8",
+    "jsdom": "^25.0.1",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/user-event": "^14.5.2",
+    "@playwright/test": "^1.49.1",
+    "@axe-core/playwright": "^4.10.0",
+    "eslint": "^9.17.0",
+    "@eslint/js": "^9.17.0",
+    "typescript-eslint": "^8.18.2",
+    "prettier": "^3.4.2",
+    "fast-check": "^3.23.1"
+  }
+}

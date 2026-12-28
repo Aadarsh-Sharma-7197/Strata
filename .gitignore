@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js & build outputs
+.next/
+apps/*/.next/
+out/
+dist/
+packages/*/dist/
+*.tsbuildinfo
+
+# Environment & secrets (NEVER commit real keys)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Testing & Playwright artifacts
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# Local runtime data & dumps
+.strata-data/
+*.dump
+*.archive
+
+# Local docs, agent prompts & scratch (kept locally, excluded from GitHub)
+docs/
+antigravity/
+STRATA-ANTIGRAVITY.md
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+*.tmp
+npm-debug.log*
+pnpm-debug.log*

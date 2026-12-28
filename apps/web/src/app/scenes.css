@@ -1,0 +1,252 @@
+.scene[data-still="true"] * {
+  animation-play-state: paused !important;
+}
+.launch-city .building.raised {
+  transform: translateY(-7px);
+}
+.city-caption {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  justify-content: space-between;
+}
+.city-caption button {
+  min-height: 44px;
+  text-transform: uppercase;
+  font: 11px var(--font-geist-mono);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.transfer-up,
+.transfer-down {
+  animation: transfer 2.6s linear infinite;
+  --dy: -93px;
+}
+.transfer-down {
+  --dy: 93px;
+}
+@keyframes transfer {
+  to {
+    transform: translate(162px, var(--dy));
+  }
+}
+.city-satellite {
+  animation: pop-block 8s ease-in-out infinite;
+}
+@keyframes pop-block {
+  0%,
+  18%,
+  100% {
+    transform: scaleY(1);
+  }
+  24%,
+  34% {
+    transform: scaleY(0.06);
+  }
+  41% {
+    transform: scaleY(1);
+  }
+}
+.sheets {
+  animation: sort-pages 5s ease-in-out infinite;
+}
+@keyframes sort-pages {
+  0%,
+  45%,
+  90%,
+  100% {
+    transform: none;
+  }
+  60%,
+  74% {
+    transform: translateY(var(--lift));
+  }
+}
+.route-glow {
+  opacity: 0;
+  animation: light-route 8s infinite;
+}
+@keyframes light-route {
+  0%,
+  18%,
+  100% {
+    opacity: 0;
+  }
+  5%,
+  12% {
+    opacity: 1;
+  }
+}
+.charge {
+  animation: charge 4s infinite;
+}
+@keyframes charge {
+  0%,
+  40%,
+  100% {
+    fill: #163fb4;
+  }
+  6%,
+  33% {
+    fill: #cbff37;
+  }
+}
+.stack-sheet {
+  cursor: pointer;
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.22s;
+}
+.stack-sheet[data-active="false"] {
+  filter: invert(1) brightness(0.37) invert(1);
+}
+.stack-sheet[data-active="false"]:hover {
+  filter: invert(1) brightness(0.72) invert(1);
+}
+.stack-lift {
+  animation: stack-lift 2.8s ease infinite;
+}
+@keyframes stack-lift {
+  0%,
+  32%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: translateY(-7px);
+  }
+}
+.stack-agent {
+  animation: agent-path 4200ms ease-in-out infinite;
+}
+@keyframes agent-path {
+  0%,
+  29%,
+  100% {
+    transform: translate(-68px, 0);
+  }
+  33.33%,
+  62% {
+    transform: translate(0, 40px);
+  }
+  66.66%,
+  95% {
+    transform: translate(40px, -24px);
+  }
+}
+.auth-poster {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .auth-poster {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: clamp(28px, 3.2vw, 68px);
+    overflow: hidden;
+  }
+  .auth-poster.signin {
+    background: #1644d8;
+    color: white;
+  }
+  .auth-poster.signup {
+    background: #edece5;
+    color: #111a16;
+  }
+  .poster-art {
+    width: min(100%, 72vh, 760px);
+    margin: 3vh auto;
+  }
+  .poster-art svg {
+    width: 100%;
+    display: block;
+  }
+  .poster-line {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font: 12px var(--font-geist-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.055em;
+  }
+  .poster-line:first-child {
+    border-bottom: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+    padding-bottom: 16px;
+  }
+  .poster-line button {
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+  .poster-line button:hover {
+    color: #101916;
+    background: #c3fc37;
+  }
+}
+.orbit-wave {
+  animation: breathe 7s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scaleX(0.83);
+  }
+  50% {
+    transform: scaleX(1.22) skewX(12deg);
+  }
+}
+.orbit-run {
+  offset-path: path("M267 0 A267 92 0 1 1 -267 0 A267 92 0 1 1 267 0");
+  offset-anchor: 0px 0px;
+  animation: orbit 10s linear infinite;
+}
+.orbit-run.secondary {
+  animation-delay: -5s;
+}
+@keyframes orbit {
+  to {
+    offset-distance: 100%;
+  }
+}
+.turn-tile {
+  transform-origin: 60px 60px;
+  animation: quarter-turn 14s cubic-bezier(0.72, 0, 0.2, 1) infinite;
+}
+@keyframes quarter-turn {
+  0%,
+  19% {
+    transform: rotate(0deg);
+  }
+  25%,
+  44% {
+    transform: rotate(90deg);
+  }
+  50%,
+  69% {
+    transform: rotate(180deg);
+  }
+  75%,
+  94% {
+    transform: rotate(270deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .orbit-run {
+    offset-distance: 12%;
+  }
+  .orbit-run.secondary {
+    offset-distance: 62%;
+  }
+}

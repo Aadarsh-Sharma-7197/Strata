@@ -1,0 +1,29 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "plugins": [{ "name": "next" }],
+    "jsx": "preserve",
+    "noEmit": true,
+    "incremental": true,
+    "allowJs": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@strata/contracts": ["../../packages/contracts/src/index.ts"],
+      "@strata/domain": ["../../packages/domain/src/index.ts"],
+      "@strata/authz": ["../../packages/authz/src/index.ts"],
+      "@strata/db": ["../../packages/db/src/index.ts"],
+      "@strata/ai": ["../../packages/ai/src/index.ts"],
+      "@strata/fixtures": ["../../packages/fixtures/src/index.ts"],
+      "@strata/evals": ["../../packages/evals/src/index.ts"],
+      "@strata/ui": ["../../packages/ui/src/index.ts"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}

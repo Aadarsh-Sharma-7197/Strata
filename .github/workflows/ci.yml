@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STRATA_ENV_MODE: local_dev
+      STRATA_ENABLE_DEV_IDENTITIES: "true"
+      STRATA_AI_MODE: fixture
+      STRATA_TEST_ISOLATED: "1"
+      NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3000"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run eval:fixtures
+      - run: npm run build
+      - name: Prepare isolated browser tests
+        run: |
+          npm install --no-save --ignore-scripts mongodb-memory-server-core@10.1.4
+          npx playwright install --with-deps chromium
+      - name: Exercise the production build on disposable MongoDB
+        run: node tests/ci-runner.mjs

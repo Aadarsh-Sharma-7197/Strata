@@ -1,0 +1,186 @@
+/* Strata Design Tokens — 05-reference.md & 06-motion.md */
+:root {
+  /* Neutrals */
+  --paper: #fbfcfa;
+  --ink: #09100e;
+  --muted: #58645e;
+  --rule: #d6dfd9;
+  --outline: #65746b;
+
+  /* Five Strata Layers */
+  --brief: #cbff37;
+  --brief-tint: #f3ffdb;
+  --brief-side: #7da025;
+
+  --evidence: #f7ce29;
+  --evidence-tint: #fff4cc;
+  --evidence-side: #bc8210;
+
+  --work: #23e6a4;
+  --work-tint: #dffbf0;
+  --work-side: #009569;
+
+  --impact: #2453d6;
+  --impact-tint: #e6eeff;
+  --impact-side: #113690;
+
+  --decision: #421471;
+  --decision-tint: #f2e8ff;
+  --decision-side: #260943;
+
+  /* Semantic Risk */
+  --risk: #942d18;
+  --risk-tint: #ffe8df;
+
+  /* Focus */
+  --focus: #165deb;
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-panel: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Radii (crisp geometric system) */
+  --radius-card: 0px;
+  --radius-surface: 2px;
+  --radius-control: 4px;
+  --radius-person: 9999px;
+}
+
+/* Global focus ring */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Hatch pattern for overflow / late working days */
+.strata-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    #ff9067 0px,
+    #ff9067 4px,
+    #58201c 4px,
+    #58201c 6px
+  );
+}
+
+.strata-hatch-light {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(148, 45, 24, 0.22) 0px,
+    rgba(148, 45, 24, 0.22) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+}
+
+/* Tabular numbers utility */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Square bullet label */
+.strata-label-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  background: var(--ink);
+  color: #ffffff;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.strata-label-pill::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--brief);
+  flex-shrink: 0;
+}
+
+/* Touch target minimum */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.08s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Keyframes */
+@keyframes strata-reveal-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes strata-enter-up {
+  from {
+    opacity: 0.35;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes strata-cursor-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes strata-token-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes strata-tile-fill {
+  from {
+    opacity: 0.18;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes strata-plate-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}

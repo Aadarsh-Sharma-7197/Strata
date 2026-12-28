@@ -1,0 +1,1287 @@
+"use client";
+import { AskGemini } from "./ask-gemini";
+import { TeamAccess } from "./team-access";
+import { FindWork, Similar } from "./find-work";
+import { ImpactLab, Pulse } from "./impact-lab";
+import { Connections } from "./connections";
+import { download } from "./load-board";
+import { subscribe } from "./events";
+import React, { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { StrataWordmark } from "@strata/ui";
+import {
+  House,
+  ListChecks,
+  Inbox,
+  CalendarDays,
+  Sparkles,
+  Layers,
+  MessageSquare,
+  Mic,
+  FileText,
+  ChartNoAxesCombined,
+  TriangleAlert,
+  CheckCheck,
+  Users,
+  Plug,
+  Settings,
+  Menu,
+  X,
+  Plus,
+  Search,
+  CircleHelp,
+  ArrowUpRight,
+} from "lucide-react";
+import type { UserWorkspaceSummary } from "@strata/db";
+import type { Action, Data, Task, Member, Note } from "@/lib/team";
+import { WorkspaceSpotlightTour, HelpGuidesContent } from "./workspace-tour";
+import { ProjectForm, TaskForm, NoteForm, InviteForm } from "./work-forms";
+const groups = [
+  ["Workspace", ["Home", "My tasks", "Inbox", "Calendar", "AI assistant"]],
+  ["Team", ["Projects", "Team chat", "Meetings", "Documents"]],
+  ["Insights", ["Overview", "Risks", "Approvals"]],
+  ["Manage", ["Members", "Integrations", "Settings"]],
+] as const;
+const icons = [
+  House,
+  ListChecks,
+  Inbox,
+  CalendarDays,
+  Sparkles,
+  Layers,
+  MessageSquare,
+  Mic,
+  FileText,
+  ChartNoAxesCombined,
+  TriangleAlert,
+  CheckCheck,
+  Users,
+  Plug,
+  Settings,
+];
+const views = groups.flatMap((g) => [...g[1]]) as string[];
+type Dialog =
+  | "Project"
+  | "Task"
+  | "Meetings"
+  | "Documents"
+  | "Invite"
+  | "Workspace"
+  | "Help"
+  | "Search"
+  | "Details"
+  | "Discussion"
+  | "Review"
+  | "Read";
+type Props = {
+  me: { id: string; name: string };
+  workspace: UserWorkspaceSummary;
+  team: Member[];
+  all: UserWorkspaceSummary[];
+  initial: Data;
+  ai: boolean;
+  push: boolean;
+};
+export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, ai, push }: Props) {
+  const router = useRouter(),
+    url = "/api/workspaces/" + w.id + "/board",
+    admin = w.role !== "member";
+  const [d, set] = useState(initial),
+    [members, teamSet] = useState(team),
+    [pid, project] = useState(d.projects[0]?.id || ""),
+    [view, page] = useState("Home"),
+    [tid, task] = useState(""),
+    [modal, display] = useState<Dialog | null>(null),
+    [nid, note] = useState(""),
+    [busy, wait] = useState(false),
+    [error, fail] = useState(""),
+    [notice, tell] = useState(""),
+    [menu, toggle] = useState(false),
+    [query, ask] = useState(""),
+    [sample, template] = useState(false),
+    [guide, guideSet] = useState(true),
+    [tourOpen, setTourOpen] = useState(false),
+    [live, connected] = useState(false),
+    [pending, refresh] = useState(false);
+
+  const dialog = useRef<HTMLDialogElement>(null),
+    last = useRef(0);
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: w.timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const current = d.projects.find((p) => p.id === pid) ?? d.projects[0],
+    tasks = d.tasks.filter((t) => t.project === current?.id),
+    selected = d.tasks.find((t) => t.id === tid),
+    doc = d.notes.find((n) => n.id === nid),
+    risk = d.risks.find((r) => r.id === nid);
+  const open = d.tasks.filter((t) => t.status !== "Done"),
+    mine = open.filter((t) => t.owner === me.id),
+    blocked = open.filter(
+      (t) => t.status === "Blocked" || t.after.some((id) => open.some((b) => b.id === id)),
+    ),
+    risks = d.risks.filter((r) => r.state === "Pending"),
+    events = d.history,
+    unread = Math.max(0, events.length - (d.read[me.id] || 0));
+  const person = (id: string) =>
+      id === "system" ? "Strata" : members.find((m) => m.id === id)?.name || "Unassigned",
+    find = (id: string) => d.tasks.find((t) => t.id === id);
+  function close() {
+    display(null);
+    fail("");
+    toggle(false);
+    template(false);
+  }
+  function go(v: string, p?: string) {
+    if (p) project(p);
+    page(v);
+    tell("");
+    close();
+    ask("");
+    location.hash = encodeURIComponent(v);
+    window.scrollTo(0, 0);
+  }
+  function show(kind: Dialog, id = "") {
+    fail("");
+    toggle(false);
+    if (["Documents", "Meetings", "Review", "Read"].includes(kind)) note(id);
+    else task(id);
+    display(kind);
+  }
+  function openTask(t: Task) {
+    project(t.project);
+    show("Details", t.id);
+  }
+  function source(id: string) {
+    const t = find(id),
+      n = d.notes.find((n) => n.id === id),
+      r = d.risks.find((r) => r.id === id),
+      m = d.messages.find((m) => m.id === id);
+    if (t) openTask(t);
+    else if (n) {
+      project(n.project);
+      show("Read", id);
+    } else if (r) {
+      project(r.project);
+      show("Review", id);
+    } else if (m) {
+      project(m.project);
+      show("Discussion", m.task);
+    } else go("Projects", id);
+  }
+  useEffect(() => {
+    const hash = () => {
+      const route = views.find((v) => encodeURIComponent(v) === location.hash.slice(1));
+      page(route || "Home");
+    };
+    hash();
+    window.addEventListener("hashchange", hash);
+    guideSet(localStorage.getItem("guide-" + w.id) !== "off");
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === "Escape") toggle(false);
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+        e.preventDefault();
+        ask("");
+        show("Search");
+      }
+      if (e.key === "?" && !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName))
+        show("Help");
+    };
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("hashchange", hash);
+      window.removeEventListener("keydown", keys);
+    };
+  }, [w.id]);
+  useEffect(() => {
+    if (modal) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [modal]);
+  useEffect(() => {
+    if (!notice) return;
+    const handle = setTimeout(() => tell(""), 5000);
+    return () => clearTimeout(handle);
+  }, [notice]);
+  const snapshot = useRef({ modal, busy, version: d.version }),
+    reload = useRef<() => void>(() => {});
+  useEffect(() => {
+    snapshot.current = { modal, busy, version: d.version };
+    if (pending && !modal && !busy) {
+      refresh(false);
+      reload.current();
+    }
+  }, [modal, busy, d.version, pending]);
+  useEffect(() => {
+    let stop = false,
+      disconnect = () => {},
+      loading = false;
+    async function poll() {
+      if (document.hidden || loading || stop) return;
+      loading = true;
+      try {
+        const r = await fetch(url + "?since=" + snapshot.current.version, { cache: "no-store" });
+        if (stop) return;
+        if (r.status === 401 || r.status === 404) {
+          location.replace("/app");
+          return;
+        }
+        if (!r.ok) return;
+        const res = await r.json();
+        if (res.pointer) res.data = await download(url, res.pointer);
+        if (stop) return;
+        if (res.members.find((x: Member) => x.id === me.id)?.role !== w.role) {
+          location.reload();
+          return;
+        }
+        teamSet(res.members);
+        if (res.data && res.data.version > snapshot.current.version) {
+          if (snapshot.current.modal || snapshot.current.busy) refresh(true);
+          else set((prev) => (prev.version < res.data.version ? res.data : prev));
+        }
+      } catch {
+        connected(false);
+      } finally {
+        loading = false;
+      }
+    }
+    if (push) disconnect = subscribe(url, w.id, poll, connected);
+    const beat = () => {
+      if (!document.hidden && !stop)
+        void fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "heartbeat" }),
+        }).catch(() => {});
+    };
+    beat();
+    const pulse = setInterval(beat, 40000);
+    const timer = setInterval(poll, 12000);
+    window.addEventListener("focus", poll);
+    reload.current = poll;
+    return () => {
+      stop = true;
+      disconnect();
+      clearInterval(timer);
+      clearInterval(pulse);
+      window.removeEventListener("focus", poll);
+    };
+  }, [url, w.id, push, me.id, w.role]);
+  async function save(action: Action) {
+    if (busy) return;
+    wait(true);
+    fail("");
+    tell("");
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, version: d.version }),
+      });
+      const res = await r.json();
+      if (!r.ok) {
+        if (r.status === 409) refresh(true);
+        throw Error(res.error?.message || "Please sign in again.");
+      }
+      const data: Data = res.pointer ? await download(url, res.pointer) : res.data;
+      set(data);
+      teamSet(res.members);
+      refresh(false);
+      if (action.kind === "project") go("Projects", res.created);
+      else if (action.kind === "message") {
+        if (res.created) {
+          show("Review", res.created);
+        } else {
+          show("Discussion", action.task);
+          last.current++;
+        }
+      } else if (action.kind === "note") go(action.type, action.project);
+      else if (action.kind === "review" && action.choice === "Revise") show("Review", action.id);
+      else close();
+      tell(action.kind === "seen" ? "Caught up" : data.history[0]?.text || "Saved");
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  async function newWorkspace(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    wait(true);
+    try {
+      const name = new FormData(e.currentTarget).get("name");
+      const r = await fetch("/api/workspaces", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, timezone: w.timezone }),
+      });
+      const result = await r.json();
+      if (!r.ok) throw Error(result.error.message);
+      location.assign("/app/w/" + result.workspace.id);
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  const rows = (
+    list: Task[],
+    fallback = "No work here yet. Add a task to give your team a next step.",
+  ) =>
+    list.length ? (
+      list.map((t) => (
+        <button key={t.id} className="line" onClick={() => openTask(t)}>
+          <span>
+            <small>
+              {t.key} · {person(t.owner)}
+            </small>
+            <b>{t.title}</b>
+          </span>
+          <span>
+            {t.due || "No date"}
+            <small>{t.status}</small>
+          </span>
+        </button>
+      ))
+    ) : (
+      <p>{fallback}</p>
+    );
+  const projectPicker = current && (
+    <label className="project-picker">
+      Project
+      <select value={current.id} onChange={(e) => project(e.target.value)}>
+        {d.projects.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const actions = (
+    <div className="actions" data-tour="quick-actions">
+      <button onClick={() => show("Project")}>Create project</button>
+      {current && (
+        <button className="primary" onClick={() => show("Task")}>
+          <Plus size={16} /> Create task
+        </button>
+      )}
+    </div>
+  );
+  const activity = (count: number) =>
+    count && events.length ? (
+      events.slice(0, count).map((e) => (
+        <button key={e.id} className="line" onClick={() => source(e.target)}>
+          <span>
+            <small>
+              {person(e.actor)} ·{" "}
+              {new Date(e.at).toLocaleDateString("sv-SE", { timeZone: w.timezone })}
+            </small>
+            {e.text}
+          </span>
+          <ArrowUpRight size={15} />
+        </button>
+      ))
+    ) : (
+      <p>Updates will appear here when your team creates work or changes a date.</p>
+    );
+  const listRisks = (items: Data["risks"]) =>
+    items.length ? (
+      items.map((r) => (
+        <button className="line" key={r.id} onClick={() => source(r.id)}>
+          <span>
+            <small>
+              {r.state} · {r.changes.length} dates
+            </small>
+            {find(r.task)?.title} → {r.until}
+          </span>
+          <ArrowUpRight size={16} />
+        </button>
+      ))
+    ) : (
+      <p>
+        No schedule changes to review. Post a delay on a dated task in Team chat to see what it
+        affects.
+      </p>
+    );
+  const notes = (list: Note[]) =>
+    list.length ? (
+      list.map((n) => (
+        <button key={n.id} className="line" onClick={() => source(n.id)}>
+          <span>
+            <small>{n.due || d.projects.find((p) => p.id === n.project)?.title}</small>
+            {n.title}
+          </span>
+          <ArrowUpRight size={16} />
+        </button>
+      ))
+    ) : (
+      <p>Save notes in Meetings or Documents so your team can find them here.</p>
+    );
+  const sorted = (list: Task[]) =>
+    list.slice().sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
+  const checklist = (
+    <div className="setup">
+      <small>Getting started</small>
+      <h2>{current ? "Give everyone a next step." : "Start your first project."}</h2>
+      <p>
+        Projects keep your tasks, messages and notes together. Start from scratch or edit a sample
+        launch plan.
+      </p>
+      <div className="actions">
+        <button className="primary" onClick={() => (current ? go("Projects") : show("Project"))}>
+          {current ? "✓ Open project" : "Create your first project"}
+        </button>
+        {current && (
+          <button onClick={() => show("Task")}>
+            {d.tasks.length ? "✓ Add another task" : "Create your first task"}
+          </button>
+        )}
+        {admin && (
+          <button onClick={() => show("Invite")}>
+            {members.length > 1 ? "✓ Invite another member" : "Invite your team"}
+          </button>
+        )}
+        <button
+          onClick={() => {
+            template(true);
+            show("Project");
+          }}
+        >
+          Try a sample
+        </button>
+        {ai && <button onClick={() => show("Project")}>Plan with AI</button>}
+        <button onClick={() => {
+          localStorage.removeItem("strata-tour-step-" + w.id);
+          setTourOpen(true);
+        }}>Take a tour</button>
+        <button
+          onClick={() => {
+            localStorage.setItem("guide-" + w.id, "off");
+            guideSet(false);
+          }}
+        >
+          Dismiss
+        </button>
+      </div>
+    </div>
+  );
+  const noProject = (
+    <div className="setup">
+      <h2>Create a project to start.</h2>
+      <p>Choose a shared space for tasks, chat and notes.</p>
+      <button onClick={() => show("Project")}>Create project</button>
+    </div>
+  );
+  const statusList = ["To do", "Doing", "Blocked", "Done"];
+  const discussions = (filter: string) => (
+    <>
+      {d.messages
+        .filter((m) => m.project === current?.id && (!filter || m.task === filter))
+        .map((m) => (
+          <div className="chat-entry" key={m.id}>
+            <small>
+              {person(m.actor)} · {find(m.task)?.title || "Project"} ·{" "}
+              {new Date(m.at).toLocaleString("sv-SE", { timeZone: w.timezone })}
+            </small>
+            <p>{m.body}</p>
+            {listRisksIfAny(m.id)}
+          </div>
+        ))}
+    </>
+  );
+  function listRisksIfAny(id: string) {
+    const items = d.risks.filter((r) => r.messageId === id);
+    return items.length ? listRisks(items) : null;
+  }
+  function assistant() {
+    const questions = [
+      "Plan my project",
+      "What should I work on today?",
+      "Summarize my meetings",
+      "What is blocking my project?",
+      "What changed this week?",
+      "Find duplicate work",
+      "Explain this deadline change",
+    ];
+    const q = query.toLowerCase().trim();
+    return (
+      <div className="assistant">
+        <p>
+          {modal === "Search"
+            ? "Search projects, tasks, messages and notes."
+            : "These shortcuts use workspace records and schedule rules. You can use these without sending anything to an AI service."}
+        </p>
+        <input
+          aria-label="Search workspace"
+          placeholder="Search this workspace…"
+          value={query}
+          onChange={(e) => ask(e.target.value)}
+        />
+        {modal !== "Search" && (
+          <div className="actions">
+            {questions.map((x, i) => (
+              <button
+                key={x}
+                aria-pressed={x === query}
+                onClick={() => (i === 0 ? show("Project") : ask(x))}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+        )}
+        {ai && q && modal !== "Search" && (
+          <AskGemini key={query} question={query} source={source} url={url} />
+        )}
+        {query === questions[6] && d.risks[0] && (
+          <p>
+            {d.risks[0].body} The schedule follows linked tasks in order, skipping weekends.{" "}
+            {d.risks[0].changes
+              .map((c) => find(c.id)?.title + " moves from " + c.from + " to " + c.to)
+              .join(". ")}
+            . Open a change below to check the message and decision.
+          </p>
+        )}
+        {query === questions[2] &&
+          d.notes
+            .filter((n) => n.type === "Meetings")
+            .slice(0, 5)
+            .map((n) => (
+              <p key={n.id}>
+                <b>{n.title}</b> ·{" "}
+                {n.body
+                  .split(/\n/)
+                  .filter((t) => /agreed|decision|will|action|decided/i.test(t))
+                  .slice(0, 3)
+                  .join(" ") ||
+                  n.body.slice(0, 160) ||
+                  "No transcript yet."}
+              </p>
+            ))}
+        {q &&
+          (query === questions[1] ? (
+            rows(sorted(mine))
+          ) : query === questions[2] ? (
+            notes(d.notes.filter((n) => n.type === "Meetings"))
+          ) : query === questions[3] ? (
+            rows(blocked, "No blocked tasks found.")
+          ) : query === questions[4] ? (
+            activity(events.filter((e) => Date.now() - Date.parse(e.at) < 604800000).length)
+          ) : query === questions[5] ? (
+            <Similar tasks={open} open={openTask} />
+          ) : query === questions[6] ? (
+            listRisks(d.risks)
+          ) : (
+            <FindWork key={q} q={q} d={d} source={source} owner={w.role === "owner"} url={url} />
+          ))}
+      </div>
+    );
+  }
+  const scope = ["Integrations", "Team chat", "Meetings", "Documents", "Projects"].includes(view);
+  const helpful = view === "Meetings" || view === "Documents";
+  const future = d.notes
+    .filter((n) => n.type === "Meetings" && n.due >= today)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  let index = 0;
+  return (
+    <div className="desk">
+      <header>
+        <Link href="/" aria-label="Strata home">
+          <StrataWordmark size={22} />
+        </Link>
+        <button
+          className="compact"
+          onClick={() => toggle(!menu)}
+          aria-label="Workspace menu"
+          aria-expanded={menu}
+        >
+          <Menu size={18} />
+        </button>
+        <select
+          aria-label="Switch workspace"
+          data-tour="workspace-switcher"
+          value={w.id}
+          onChange={(e) => {
+            if (e.target.value === "+") show("Workspace");
+            else {
+              const id = e.target.value;
+              void fetch("/api/workspaces", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id }),
+              })
+                .then((r) => {
+                  if (!r.ok) throw Error();
+                  router.push("/app/w/" + id);
+                })
+                .catch(() => fail("Couldn’t switch workspaces. Refresh and try again."));
+            }
+          }}
+        >
+          {all.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+          <option value="+">+ Create another workspace</option>
+        </select>
+        <button
+          data-tour="global-search"
+          onClick={() => {
+            ask("");
+            show("Search");
+          }}
+          aria-label="Find in workspace"
+        >
+          <Search size={16} />
+          <span>Search · Ctrl K</span>
+        </button>
+        <button data-tour="help-trigger" onClick={() => show("Help")} aria-label="Help">
+          <CircleHelp size={17} />
+        </button>
+        <button
+          onClick={async () => {
+            await fetch("/api/auth/logout", { method: "POST" });
+            location.assign("/signin");
+          }}
+        >
+          Sign out
+        </button>
+      </header>
+      <aside data-open={menu} data-tour="sidebar-nav">
+        {groups.map(([g, links]) => (
+          <nav key={g} aria-label={g}>
+            <small>{g}</small>
+            {links.map((v) => {
+              const Icon = icons[index++]!;
+              return (
+                <button
+                  key={v}
+                  data-tour={v === "Approvals" ? "nav-approvals" : undefined}
+                  aria-current={v === view ? "page" : undefined}
+                  onClick={() => go(v)}
+                >
+                  <Icon size={16} />
+                  {v}
+                  {v === "Inbox" && unread > 0 && <b>{unread}</b>}
+                  {v === "Approvals" && risks.length > 0 && <b>{risks.length}</b>}
+                </button>
+              );
+            })}
+          </nav>
+        ))}
+      </aside>
+      <main id="main-content">
+        <div className="topline">
+          <div>
+            <small>
+              {w.name} / {view}
+            </small>
+            <h1>{view === "Home" ? "Welcome, " + me.name.split(" ")[0] + "." : view}</h1>
+          </div>
+          {actions}
+        </div>
+        {!modal && error && <p role="alert">{error}</p>}
+        {!modal && notice && <p role="status">{notice}</p>}
+        <div className="desk-page" key={view}>
+          {view === "Home" && guide && checklist}
+          {view === "Home" && (
+            <div className="columns">
+              <section>
+                <h2>Today</h2>
+                {rows(
+                  mine.filter((t) => t.due && t.due <= today),
+                  "You’re caught up. Open My tasks to plan upcoming work.",
+                )}
+                <button onClick={() => go("My tasks")}>My tasks →</button>
+              </section>
+              <section>
+                <h2>Needs attention</h2>
+                {listRisks(risks)}
+                {blocked.length > 0 && rows(blocked)}
+                <button onClick={() => go("AI assistant")}>Ask about your work →</button>
+              </section>
+              <section>
+                <h2>Upcoming deadlines</h2>
+                {rows(
+                  sorted(open.filter((t) => t.due > today)).slice(0, 5),
+                  "Set a due date on a task to put it on your calendar.",
+                )}
+              </section>
+              <section>
+                <h2>Latest activity</h2>
+                {activity(4)}
+                <button onClick={() => go("Inbox")}>Open inbox · {unread}</button>
+              </section>
+              {future.length > 0 && (
+                <section>
+                  <h2>Upcoming meetings</h2>
+                  {notes(future.slice(0, 4))}
+                </section>
+              )}
+              {d.notes.some((n) => n.type === "Documents") && (
+                <section>
+                  <h2>Recent documents</h2>
+                  {notes(d.notes.filter((n) => n.type === "Documents").slice(0, 4))}
+                </section>
+              )}
+            </div>
+          )}
+          {["Home", "Overview"].includes(view) && (
+            <section>
+              <h2>Project progress</h2>
+              {!current && <p>Start a project to track completed tasks here.</p>}
+              {d.projects.map((p) => {
+                const list = d.tasks.filter((t) => t.project === p.id),
+                  done = list.filter((t) => t.status === "Done").length;
+                return (
+                  <button key={p.id} className="line" onClick={() => go("Projects", p.id)}>
+                    {p.title}
+                    <span>
+                      {done} of {list.length} done <progress value={done} max={list.length || 1} />
+                    </span>
+                  </button>
+                );
+              })}
+            </section>
+          )}
+          {view === "Overview" && (
+            <Pulse
+              data={d}
+              person={person}
+              source={source}
+              url={url}
+              admin={w.role === "owner"}
+              ai={ai}
+            />
+          )}
+          {view === "Overview" && (
+            <section>
+              <h2>Blockers</h2>
+              {rows(blocked, "No blocked tasks.")}
+              {listRisks(risks)}
+            </section>
+          )}
+          {view === "My tasks" &&
+            rows(
+              sorted(d.tasks.filter((t) => t.owner === me.id)),
+              "Assign yourself a task to see it here, across all your projects.",
+            )}
+          {view === "Inbox" && (
+            <>
+              <p>Your team’s changes, newest first. {unread} unread.</p>
+              {!!unread && <button onClick={() => save({ kind: "seen" })}>Mark all read</button>}
+              {activity(events.length)}
+            </>
+          )}
+          {view === "Calendar" && (
+            <>
+              <h2>Task deadlines</h2>
+              {rows(
+                sorted(open.filter((t) => t.due)),
+                "No deadlines yet. Open a task and choose a due date.",
+              )}
+              <h2>Upcoming meetings</h2>
+              {notes(future)}
+            </>
+          )}
+          {view === "AI assistant" && assistant()}
+          {scope && (current ? projectPicker : noProject)}
+          {view === "Projects" && current && (
+            <>
+              <h2>{current.title}</h2>
+              <p>{current.body}</p>
+              {current.due && <small>Target · {current.due}</small>}
+              <ImpactLab
+                key={current.id + current.due + current.title}
+                p={current}
+                tasks={tasks}
+                admin={admin}
+                save={save}
+                busy={busy}
+              />
+              <div className="actions">
+                <button onClick={() => go("Team chat")}>Discuss project</button>
+                <button onClick={() => go("Documents")}>Project notes</button>
+              </div>
+              {tasks.length ? (
+                <div className="board">
+                  {statusList.map((status) => (
+                    <section key={status}>
+                      <small>{status}</small>
+                      {tasks
+                        .filter((t) => t.status === status)
+                        .map((t) => (
+                          <button onClick={() => openTask(t)} key={t.id}>
+                            <small>
+                              {t.key} · {t.priority}
+                            </small>
+                            <b>{t.title}</b>
+                            {t.parent && <p>Part of {find(t.parent)?.title}</p>}
+                            <p>
+                              {person(t.owner)} · {t.due || "No date"}
+                            </p>
+                          </button>
+                        ))}
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <p>
+                  Create a task to start the board. Select any task to assign it or link work that
+                  must finish first.
+                </p>
+              )}
+              <details>
+                <summary>Project timeline</summary>
+                {rows(sorted(tasks))}
+              </details>
+            </>
+          )}
+          {view === "Team chat" && current && (
+            <>
+              <h2>{current.title}</h2>
+              <p>Discuss this project or link a task to report a delay.</p>
+              <button className="primary" onClick={() => show("Discussion")}>
+                Post update
+              </button>
+              {discussions("")}
+            </>
+          )}
+          {helpful && current && (
+            <>
+              <p>
+                {view === "Meetings"
+                  ? "Keep meeting notes and turn reviewed actions into tasks."
+                  : "Write a project brief or capture a decision for the team."}
+              </p>
+              <button className="primary" onClick={() => show(view)}>
+                New {view === "Meetings" ? "meeting" : "document"}
+              </button>
+              {notes(d.notes.filter((n) => n.project === current.id && n.type === view))}
+            </>
+          )}
+          {view === "Risks" && (
+            <>
+              <h2>Waiting on other work</h2>
+              {rows(blocked, "No blocked tasks. Link tasks in the editor to track delays.")}
+              <h2>Deadlines at risk</h2>
+              {listRisks(risks)}
+            </>
+          )}
+          {view === "Approvals" && (
+            <>
+              <h2>Suggested changes</h2>
+              {listRisks(risks)}
+              <h2>Change history</h2>
+              {d.risks.some((r) => r.state !== "Pending") ? (
+                listRisks(d.risks.filter((r) => r.state !== "Pending"))
+              ) : (
+                <p>Reviewed and replaced suggestions will appear here.</p>
+              )}
+            </>
+          )}
+          {view === "Members" && (
+            <>
+              {admin && (
+                <button className="primary" onClick={() => show("Invite")}>
+                  Invite teammate
+                </button>
+              )}
+              {w.role === "owner" && <TeamAccess key={String(modal)} id={w.id} members={members} />}
+              {members.map((m) => (
+                <div key={m.id} className="line">
+                  {m.name}
+                  <small>
+                    {m.active ? "Active recently · " : ""}
+                    {m.role}
+                  </small>
+                </div>
+              ))}
+            </>
+          )}
+          {view === "Integrations" && (
+            <>
+              <h2>Workspace services</h2>
+              <p>
+                Gemini · {ai ? "Configured for brief drafting and questions" : "Not configured"}
+              </p>
+              <p>
+                Updates ·{" "}
+                {live ? "Connected to Ably" : "Periodic refresh while the workspace is open"}
+              </p>
+              {current && (
+                <Connections
+                  key={current.id}
+                  project={current.id}
+                  save={save}
+                  busy={busy}
+                  notes={d.notes}
+                  owner={w.role === "owner"}
+                  repo={current.repo}
+                />
+              )}
+            </>
+          )}
+          {view === "Settings" && (
+            <>
+              <h2>{w.name}</h2>
+              <p>
+                {me.name} · {w.role} · {w.timezone}
+              </p>
+              <div className="actions">
+                <button onClick={() => show("Workspace")}>Create another workspace</button>
+                <button
+                  onClick={() => {
+                    localStorage.removeItem("guide-" + w.id);
+                    guideSet(true);
+                    go("Home");
+                  }}
+                >
+                  Show getting started
+                </button>
+                <button onClick={() => go("Members")}>Members</button>
+                <Link href="/privacy">Privacy</Link>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+      <dialog ref={dialog} onCancel={close} aria-label={modal || "Workspace"} data-lenis-prevent>
+        <button className="dismiss" aria-label="Close" onClick={close}>
+          <X size={16} />
+        </button>
+        {error && <p role="alert">{error}</p>}
+        {pending && <p>There are newer changes. Close this window to load them before saving.</p>}
+        <fieldset disabled={busy} key={modal}>
+          {modal === "Project" && <ProjectForm save={save} ai={ai} url={url} sample={sample} />}
+          {modal === "Task" && current && (
+            <TaskForm
+              save={save}
+              task={selected}
+              data={d}
+              project={current.id}
+              members={members}
+              self={me.id}
+            />
+          )}
+          {modal === "Invite" && <InviteForm id={w.id} />}
+          {(modal === "Meetings" || modal === "Documents") && current && (
+            <NoteForm save={save} type={modal} note={doc} project={current.id} />
+          )}
+          {modal === "Read" && doc && (
+            <>
+              <h2>{doc.title}</h2>
+              <p>{doc.body || "No notes yet."}</p>
+              {doc.versions.length > 0 && (
+                <details>
+                  <summary>Earlier versions</summary>
+                  {doc.versions.map((body, i) => (
+                    <div key={i}>
+                      <p>{body}</p>
+                      <button
+                        onClick={() =>
+                          save({
+                            kind: "note",
+                            id: doc.id,
+                            project: doc.project,
+                            title: doc.title,
+                            type: doc.type,
+                            due: doc.due,
+                            body,
+                          })
+                        }
+                      >
+                        Restore this version
+                      </button>
+                    </div>
+                  ))}
+                </details>
+              )}
+              <button onClick={() => show(doc.type, doc.id)}>
+                Edit {doc.type === "Meetings" ? "meeting" : "document"}
+              </button>
+              {d.tasks
+                .filter((t) => t.source === doc.id)
+                .map((t) => (
+                  <button className="line" key={t.id} onClick={() => openTask(t)}>
+                    {t.title}
+                  </button>
+                ))}
+            </>
+          )}
+          {modal === "Details" && selected && (
+            <>
+              <small>
+                {selected.key} · {selected.status}
+              </small>
+              <h2>{selected.title}</h2>
+              <p>
+                {person(selected.owner)} · {selected.due || "No deadline"} · {selected.priority}{" "}
+                priority
+              </p>
+              <p>{selected.body}</p>
+              {selected.source && (
+                <button onClick={() => source(selected.source!)}>Open source notes</button>
+              )}
+              <div className="actions">
+                <button className="primary" onClick={() => show("Task", selected.id)}>
+                  Edit task
+                </button>
+                <button
+                  onClick={() =>
+                    save({
+                      ...selected,
+                      kind: "task",
+                      status: selected.status === "Done" ? "To do" : "Done",
+                    })
+                  }
+                >
+                  {selected.status === "Done" ? "Reopen" : "Mark done"}
+                </button>
+                <button onClick={() => show("Discussion", selected.id)}>
+                  Comment or report delay
+                </button>
+              </div>
+              {selected.after.length > 0 && (
+                <>
+                  <h2>Waiting for</h2>
+                  {rows(d.tasks.filter((t) => selected.after.includes(t.id)))}
+                </>
+              )}
+              {d.tasks.some((t) => t.parent === selected.id) && (
+                <>
+                  <h2>Subtasks</h2>
+                  {rows(d.tasks.filter((t) => t.parent === selected.id))}
+                </>
+              )}
+              {d.notes
+                .filter(
+                  (n) =>
+                    n.project === selected.project &&
+                    n.ref?.startsWith("github:") &&
+                    n.body.match(/\bSTR-\d+\b/gi)?.some((k) => k.toUpperCase() === selected.key),
+                )
+                .map((n) => (
+                  <button className="line" key={n.id} onClick={() => source(n.id)}>
+                    {n.title} ↗
+                  </button>
+                ))}
+              {discussions(selected.id)}
+            </>
+          )}
+          {modal === "Discussion" && current && (
+            <>
+              <form
+                key={last.current}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  save({
+                    kind: "message",
+                    project: current.id,
+                    task: tid,
+                    body: String(f.get("body")),
+                    until: String(f.get("until") || ""),
+                  });
+                }}
+              >
+                <h2>Post an update</h2>
+                <label>
+                  Related task
+                  <select value={tid} onChange={(e) => task(e.target.value)}>
+                    <option value="">Whole project</option>
+                    {tasks.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Message
+                  <textarea
+                    required
+                    name="body"
+                    placeholder="Share progress or tell your team about a change…"
+                  />
+                </label>
+                {selected && (
+                  <>
+                    {selected.due ? (
+                      <>
+                        <label>
+                          New expected date (optional)
+                          <input type="date" name="until" />
+                        </label>
+                        <p>
+                          Currently due {selected.due}. Try “Delayed by two working days” to suggest
+                          new dates. No date changes until an owner or admin approves.
+                        </p>
+                      </>
+                    ) : (
+                      <p>Set a due date on this task before reporting a delay.</p>
+                    )}
+                  </>
+                )}
+                <button className="primary">Post update</button>
+              </form>
+              {discussions(tid)}
+            </>
+          )}
+          {modal === "Review" && risk && (
+            <>
+              <small>
+                {risk.state} · {d.projects.find((p) => p.id === risk.project)?.title}
+              </small>
+              <h2>What will be affected?</h2>
+              <p>
+                {person(d.messages.find((m) => m.id === risk.messageId)?.actor || "")} reported “
+                {risk.body}”
+              </p>
+              <p>
+                {find(risk.task)?.title} is expected on {risk.until}.{" "}
+                {risk.changes.length === 2
+                  ? "One other task depends on this change."
+                  : risk.changes.length - 1 + " other tasks depend on this change."}{" "}
+                {risk.reviewer ? "Reviewed by " + person(risk.reviewer) : ""}
+              </p>
+              {risk.changes.map((c) => (
+                <div className="line" key={c.id}>
+                  {find(c.id)?.title}
+                  <b>
+                    {c.from || "No date"} → {c.to}
+                  </b>
+                </div>
+              ))}
+              <button onClick={() => source(risk.messageId)}>Open source discussion</button>
+              {risk.decisions?.length && (
+                <details>
+                  <summary>Decision history · {risk.decisions.length} steps</summary>
+                  {risk.decisions.map((step, i) => (
+                    <div className="chat-entry" key={i}>
+                      <small>
+                        {person(step.actor)} · {step.at.slice(0, 16).replace("T", " ")} UTC
+                      </small>
+                      <p>
+                        {step.choice} · {step.changes.map((c) => c.title + " → " + c.to).join(", ")}
+                      </p>
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => {
+                      const href = URL.createObjectURL(
+                        new Blob(
+                          [
+                            JSON.stringify(
+                              {
+                                workspace: w.name,
+                                project: risk.project,
+                                source: risk.messageId,
+                                reason: risk.body,
+                                decisions: risk.decisions,
+                              },
+                              null,
+                              2,
+                            ),
+                          ],
+                          { type: "application/json" },
+                        ),
+                      );
+                      const anchor = document.createElement("a");
+                      anchor.href = href;
+                      anchor.download = "strata-decision-" + risk.id + ".json";
+                      anchor.click();
+                      setTimeout(() => URL.revokeObjectURL(href), 1000);
+                    }}
+                  >
+                    Download decision record
+                  </button>
+                </details>
+              )}
+              {risk.state === "Pending" &&
+                (admin ? (
+                  <>
+                    <p>
+                      Approval changes only the dates shown above and records your decision in
+                      Change history.
+                    </p>
+                    <div className="actions">
+                      <button
+                        className="primary"
+                        onClick={() => save({ kind: "review", id: risk.id, choice: "Approve" })}
+                      >
+                        Approve dates
+                      </button>
+                      <button
+                        onClick={() => save({ kind: "review", id: risk.id, choice: "Reject" })}
+                      >
+                        Reject
+                      </button>
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        save({
+                          kind: "review",
+                          id: risk.id,
+                          choice: "Revise",
+                          until: String(new FormData(e.currentTarget).get("until")),
+                        });
+                      }}
+                    >
+                      <label>
+                        Suggest a different date
+                        <input name="until" type="date" required defaultValue={risk.until} />
+                      </label>
+                      <button>Recalculate for review</button>
+                    </form>
+                  </>
+                ) : (
+                  <p>An owner or admin can review this change.</p>
+                ))}
+            </>
+          )}
+          {modal === "Workspace" && (
+            <form onSubmit={newWorkspace}>
+              <h2>New workspace</h2>
+              <p>Start a separate space with its own team and projects.</p>
+              <label>
+                Workspace name
+                <input name="name" required minLength={2} maxLength={80} />
+              </label>
+              <button className="primary">Create workspace</button>
+            </form>
+          )}
+          {modal === "Search" && assistant()}
+          {modal === "Help" && (
+            <HelpGuidesContent
+              onStartTour={() => {
+                close();
+                localStorage.removeItem("strata-tour-step-" + w.id);
+                setTourOpen(true);
+              }}
+              onResetGuide={() => {
+                localStorage.removeItem("guide-" + w.id);
+                guideSet(true);
+                go("Home");
+              }}
+              onOpenProjects={() => go("Projects")}
+            />
+          )}
+        </fieldset>
+        {busy && <p role="status">Saving…</p>}
+      </dialog>
+      <WorkspaceSpotlightTour
+        open={tourOpen}
+        workspaceId={w.id}
+        onClose={() => setTourOpen(false)}
+        onComplete={() => tell("Interactive tour completed. You can replay it anytime from Help (?).")}
+        onNavigate={(v) => go(v)}
+      />
+    </div>
+  );
+}

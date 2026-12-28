@@ -1,0 +1,81 @@
+import { test, expect } from "@playwright/test";
+const base = "/w/ws-strata-demo";
+const project = base + "/projects/proj-guest-checkout";
+
+test("launch map, pinned event and dynamic schedule", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveClass(/lenis/);
+  await page.locator(".city-nav button").last().click();
+  await expect(page.locator(".city-note")).toContainText("Team");
+  await page.goto("/demo");
+  const tiles = page.locator(".tile-pad button");
+  await tiles.first().click();
+  await expect(tiles.first()).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/demo");
+  const slider = page.getByRole("slider");
+  await slider.press("Home");
+  await expect(page.locator(".lab-screen h3")).toContainText("3 buffer days");
+  await slider.press("End");
+  await expect(page.locator(".lab-screen h3")).toContainText("4 working days late");
+});
+test("reduced motion retains manual layer selection", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/demo");
+  await page.getByRole("button", { name: "Work", exact: true }).click();
+  await expect(page.getByText("The critical path", { exact: true })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveClass(/lenis/);
+});
+test("workspace search, switches and archive cancellation", async ({ page }) => {
+  await page.goto(base + "/settings/notifications");
+  const toggle = page.getByRole("switch").first();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.getByRole("button", { name: /Search workspace/ }).click();
+  await page.getByRole("button", { name: "GC-101" }).click();
+  await expect(page.locator(".result-in")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await page.goto(base + "/settings");
+  const archive = page.getByRole("button", { name: /Archive sample/ });
+  await archive.click();
+  await expect(archive).toBeVisible();
+  await archive.click({ delay: 1050 });
+  await expect(page.getByText("Undo archive")).toBeVisible();
+  await page.getByText("Undo archive").click();
+  await expect(archive).toBeVisible();
+});
+test("project jump menu and approval boundary", async ({ page }) => {
+  await page.goto(project);
+  await page.getByRole("button", { name: /Quick links/ }).click();
+  await page.getByRole("menuitem", { name: "Timeline" }).click();
+  await expect(page).toHaveURL(/timeline$/);
+  await page.goto(project + "/impact/sig-gc-api-delay");
+  await page.getByRole("button", { name: "Mar 8", exact: true }).click();
+  await expect(page.locator("#approval-diff")).toHaveCount(0);
+  await page.getByRole("button", { name: "Mar 9", exact: true }).click();
+  await expect(page.locator("#approval-diff")).toBeVisible();
+});
+test("transcript candidates, real progress and reactions", async ({ page }) => {
+  await page.goto(base + "/meetings");
+  await page.getByRole("button", { name: "Preview notes" }).click();
+  await page.locator(".transcript-out button").first().click();
+  await expect(page.locator(".transcript-out blockquote")).toContainText("Maya");
+  await page.goto(project + "/plan");
+  const draft = page.getByRole("button", { name: "Draft plan", exact: true });
+  await page.route("**/plan-drafts", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  await draft.click();
+  await expect(page.locator("[data-progress]")).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByText("Export review choices ↓")).toBeVisible();
+  await page.goto(project + "/discussion");
+  const heart = page.getByRole("button", { name: /Heart reaction/ }).first();
+  const pressed = await heart.getAttribute("aria-pressed");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", pressed === "true" ? "false" : "true");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", pressed!);
+});

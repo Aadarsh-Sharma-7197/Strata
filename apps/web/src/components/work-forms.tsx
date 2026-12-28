@@ -1,0 +1,408 @@
+"use client";
+import { Dictate } from "./dictate";
+import { useState } from "react";
+import { parseMeetingTranscript } from "@strata/ai";
+import type { Action, Data, Task, Member, Note } from "@/lib/team";
+export type Save = (a: Action) => Promise<void>;
+export function ProjectForm({
+  save,
+  ai,
+  url,
+  sample,
+}: {
+  save: Save;
+  ai: boolean;
+  url: string;
+  sample: boolean;
+}) {
+  const launchPlan = () =>
+    ["Finalize the brief", "Build the first version", "Test with users", "Launch"].map(
+      (title, i) => ({ title, after: i ? [i - 1] : [], due: "" }),
+    );
+  const [title, name] = useState(sample ? "Website launch" : ""),
+    [body, set] = useState(""),
+    [plan, draft] = useState<{ title: string; due: string; after: number[] }[]>(
+      sample ? launchPlan() : [],
+    ),
+    [status, show] = useState(""),
+    [busy, wait] = useState(false);
+  function template() {
+    name(title || "Website launch");
+    draft(launchPlan());
+  }
+  async function generate() {
+    wait(true);
+    show("");
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "draft", consent: true, brief: body }),
+      });
+      const result = await r.json();
+      if (!r.ok) throw Error(result.error.message);
+      draft(result.plan);
+    } catch (e) {
+      show((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save({ kind: "project", title, body, plan });
+      }}
+    >
+      <h2>Create a project</h2>
+      <p>Start with a name. You can add the first tasks now or later.</p>
+      <label>
+        Project name
+        <input
+          required
+          maxLength={160}
+          placeholder="e.g. Website launch"
+          value={title}
+          onChange={(e) => name(e.target.value)}
+        />
+      </label>
+      <label>
+        Brief
+        <textarea
+          value={body}
+          onChange={(e) => set(e.target.value)}
+          placeholder="What are you building and when is it due?"
+        />
+      </label>
+      <div className="actions">
+        <button type="button" onClick={template}>
+          Use launch template
+        </button>
+        {ai && (
+          <button type="button" disabled={busy || body.trim().length < 5} onClick={generate}>
+            {busy ? "Drafting…" : "Send brief to Gemini"}
+          </button>
+        )}
+      </div>
+      <p>
+        {ai
+          ? "Only the brief goes to Google. Free-tier content may be used to improve products. Leave out sensitive details."
+          : "AI planning requires a configured Gemini model. The editable template works offline from AI."}
+      </p>
+      {status && <p role="alert">{status}</p>}
+      {!!plan.length && (
+        <>
+          <strong>Review tasks before creating</strong>
+          {plan.map((item, i) => (
+            <div className="pair" key={i}>
+              <label>
+                {i + 1}. Task
+                <input
+                  required
+                  value={item.title}
+                  onChange={(e) =>
+                    draft(plan.map((t, j) => (j === i ? { ...t, title: e.target.value } : t)))
+                  }
+                />
+                {item.after.length
+                  ? "After " + item.after.map((n) => n + 1).join(", ")
+                  : "Starts independently"}
+              </label>
+              <label>
+                Due
+                <input
+                  type="date"
+                  value={item.due}
+                  onChange={(e) =>
+                    draft(plan.map((t, j) => (i === j ? { ...t, due: e.target.value } : t)))
+                  }
+                />
+              </label>
+            </div>
+          ))}
+          <button type="button" onClick={() => draft([])}>
+            Clear plan
+          </button>
+        </>
+      )}
+      <button disabled={busy} className="primary">
+        Create project{plan.length ? " & " + plan.length + " tasks" : ""}
+      </button>
+    </form>
+  );
+}
+export function TaskForm({
+  save,
+  task,
+  data,
+  project,
+  members,
+  self,
+}: {
+  save: Save;
+  task?: Task;
+  data: Data;
+  project: string;
+  members: Member[];
+  self: string;
+}) {
+  const [pid, set] = useState(task?.project || project);
+  const others = data.tasks.filter((t) => t.project === pid && t.id !== task?.id);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        save({
+          ...Object.fromEntries(f),
+          kind: "task",
+          id: task?.id,
+          project: pid,
+          after: f.getAll("after").map(String),
+        } as Action);
+      }}
+    >
+      <h2>{task ? "Edit " + task.key : "Create a task"}</h2>
+      <label>
+        Project
+        <select value={pid} onChange={(e) => set(e.target.value)} disabled={!!task}>
+          {data.projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Task name
+        <input name="title" required maxLength={200} defaultValue={task?.title} />
+      </label>
+      <label>
+        Description
+        <textarea name="body" defaultValue={task?.body} />
+      </label>
+      <div className="pair">
+        <label>
+          Owner
+          <select name="owner" defaultValue={task?.owner ?? self}>
+            <option value="">Unassigned</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Due date
+          <input type="date" name="due" defaultValue={task?.due} />
+        </label>
+        <label>
+          Status
+          <select name="status" defaultValue={task?.status}>
+            {["To do", "Doing", "Blocked", "Done"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Priority
+          <select name="priority" defaultValue={task?.priority}>
+            {["Normal", "High", "Low"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {!!others.length && (
+        <>
+          <label>
+            Subtask of
+            <select name="parent" defaultValue={task?.parent}>
+              <option value="">No parent</option>
+              {others
+                .filter((t) => !t.parent)
+                .map((t) => (
+                  <option value={t.id} key={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <details open={!!task?.after.length}>
+            <summary>Waiting for other tasks?</summary>
+            <p>Link work that must finish first. A delay can affect this task’s due date.</p>
+            {others.map((t) => (
+              <label key={t.id}>
+                <input
+                  type="checkbox"
+                  name="after"
+                  value={t.id}
+                  defaultChecked={task?.after.includes(t.id)}
+                />{" "}
+                {t.title}
+              </label>
+            ))}
+          </details>
+        </>
+      )}
+      <button className="primary">{task ? "Save changes" : "Create task"}</button>
+    </form>
+  );
+}
+export function NoteForm({
+  save,
+  note,
+  type,
+  project,
+}: {
+  save: Save;
+  note?: Note;
+  type: Note["type"];
+  project: string;
+}) {
+  const [body, set] = useState(note?.body || ""),
+    [title, name] = useState(note?.title || "");
+  const meeting = type === "Meetings",
+    parsed = meeting ? parseMeetingTranscript(body) : null;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        save({
+          kind: "note",
+          id: note?.id,
+          type,
+          title,
+          body,
+          project,
+          due: String(f.get("due") || ""),
+          actions: f.getAll("action").map(String),
+        });
+      }}
+    >
+      <h2>
+        {note ? "Edit" : "New"} {meeting ? "meeting" : "document"}
+      </h2>
+      <label>
+        Title
+        <input required value={title} onChange={(e) => name(e.target.value)} />
+      </label>
+      {meeting && (
+        <label>
+          Meeting date
+          <input name="due" defaultValue={note?.due} type="date" />
+        </label>
+      )}
+      {meeting && <Dictate append={(s) => set((b) => (b + "\n" + s).trim().slice(0, 24000))} />}
+      <label>
+        {meeting ? "Transcript or notes" : "Content"}
+        <textarea
+          rows={8}
+          maxLength={24000}
+          placeholder={
+            meeting
+              ? "Maya: We agreed to ship on Friday.\nAlex: I will test the checkout."
+              : "Share the context behind this project…"
+          }
+          value={body}
+          onChange={(e) => set(e.target.value)}
+        />
+      </label>
+      {parsed && (
+        <>
+          <p>
+            Review suggestions from the transcript. Only checked actions become tasks assigned to
+            you.
+          </p>
+          {parsed.decisions.map((d) => (
+            <p key={d.id}>Decision · {d.text}</p>
+          ))}
+          {parsed.actions.map((d) => (
+            <label key={d.text}>
+              <input name="action" type="checkbox" value={d.text} /> {d.text}
+            </label>
+          ))}
+          {!parsed.actions.length && <p>Use “I will…” on a separate line to propose an action.</p>}
+        </>
+      )}
+      {note?.versions.map((v, i) => (
+        <details key={i}>
+          <summary>Earlier version {note.versions.length - i}</summary>
+          <p>{v}</p>
+          <button type="button" onClick={() => set(v)}>
+            Restore to editor
+          </button>
+        </details>
+      ))}
+      <button className="primary">Save {meeting ? "meeting" : "document"}</button>
+    </form>
+  );
+}
+export function InviteForm({ id }: { id: string }) {
+  const [link, set] = useState(""),
+    [message, show] = useState(""),
+    [busy, wait] = useState(false);
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const email = new FormData(e.currentTarget).get("email");
+        wait(true);
+        set("");
+        show("");
+        try {
+          const res = await fetch("/api/onboarding/invite", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ workspaceId: id, email }),
+          });
+          const r = await res.json();
+          if (!res.ok) throw Error(r.error.message);
+          set(r.inviteUrl);
+        } catch (e) {
+          show((e as Error).message);
+        } finally {
+          wait(false);
+        }
+      }}
+    >
+      <h2>Invite a teammate</h2>
+      <p>
+        Share the link privately. Only someone signed in with the invited address can accept it
+        within seven days.
+      </p>
+      <label>
+        Email address
+        <input name="email" type="email" required />
+      </label>
+      <button disabled={busy} className="primary">
+        Create invitation link
+      </button>
+      {link && (
+        <>
+          <input
+            readOnly
+            aria-label="Invitation link"
+            value={link}
+            onFocus={(e) => e.target.select()}
+          />
+          <button
+            type="button"
+            onClick={() =>
+              navigator.clipboard
+                .writeText(link)
+                .then(() => show("Copied"))
+                .catch(() => show("Select the link above and copy it."))
+            }
+          >
+            Copy link
+          </button>
+        </>
+      )}
+      <p role="status">{message}</p>
+    </form>
+  );
+}
