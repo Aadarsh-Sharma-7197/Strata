@@ -4,7 +4,9 @@ const assert = require("node:assert/strict");
 (async () => {
   const b = await chromium.launch({ channel: "chrome" });
   try {
-    const page = await b.newPage({ baseURL: "http://127.0.0.1:3193" });
+    const baseURL = process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3193";
+    if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL)) throw Error("Loopback only");
+    const page = await b.newPage({ baseURL });
     const email = Date.now() + "@example.invalid";
     await page.goto("/signup");
     await page.getByPlaceholder("Alex Rivera").fill("Sam Tester");

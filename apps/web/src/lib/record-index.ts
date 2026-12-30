@@ -1,3 +1,4 @@
+import { privateSource } from "./imports";
 import type { Db } from "mongodb";
 import { terms, rank, records, type RecordText } from "./retrieval";
 import type { Data } from "./team";
@@ -32,18 +33,26 @@ export function entry(workspace: string, version: number, r: RecordText): Entry 
 }
 export async function syncRecords(db: Db, workspace: string, d: Data, previous?: RecordText[]) {
   await prepare(db);
-  const map = new Map(previous?.map((r) => [r.id, r]));
-  const restricted = new Set(
-    d.notes
-      .filter((n) => n.ref?.startsWith("gmail:") || n.ref?.startsWith("calendar:"))
-      .map((n) => n.id),
-  );
-  const changed = records(d)
-    .filter((r) => !restricted.has(r.id))
-    .filter((r) => {
-      const old = map.get(r.id);
-      return !old || old.title !== r.title || old.body !== r.body;
+  const prior =
+    previous ??
+    (await collection(db)
+      .find({ workspace }, { projection: { id: 1, title: 1, body: 1 } })
+      .toArray());
+  const map = new Map(prior.map((r) => [r.id, r]));
+  const restricted = new Set(d.notes.filter((n) => privateSource(n.ref)).map((n) => n.id));
+  const current = records(d).filter((r) => !restricted.has(r.id));
+  const ids = new Set(current.map((r) => r.id));
+  const removed = prior.filter((r) => !ids.has(r.id)).map((r) => r.id);
+  for (let n = 0; n < removed.length; n += 250)
+    await collection(db).deleteMany({
+      workspace,
+      id: { $in: removed.slice(n, n + 250) },
+      version: { $lte: d.version },
     });
+  const changed = current.filter((r) => {
+    const old = map.get(r.id);
+    return !old || old.title !== r.title || old.body.slice(0, 4000) !== r.body.slice(0, 4000);
+  });
   for (let start = 0; start < changed.length; start += 250) {
     const ops = changed.slice(start, start + 250).map((r) => ({
       updateOne: {
@@ -57,6 +66,22 @@ export async function syncRecords(db: Db, workspace: string, d: Data, previous?:
     }));
     await collection(db).bulkWrite(ops, { ordered: false });
   }
+  if (!previous || changed.length || removed.length)
+    await db
+      .collection<{ _id: string; epoch: number; delta: string[] | null }>("search_epochs")
+      .updateOne(
+        { _id: workspace },
+        {
+          $inc: { epoch: 1 },
+          $set: {
+            delta:
+              previous && removed.length === 0 && changed.length <= 500
+                ? changed.map((t) => t.id)
+                : null,
+          },
+        },
+        { upsert: true },
+      );
 }
 export async function lookup(db: Db, workspace: string, q: string) {
   const tokens = terms(q).slice(0, 12);

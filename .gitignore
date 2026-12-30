@@ -30,7 +30,7 @@ blob-report/
 *.archive
 
 # Local docs, agent prompts & scratch (kept locally, excluded from GitHub)
-docs/
+/docs/
 antigravity/
 STRATA-ANTIGRAVITY.md
 
@@ -43,3 +43,8 @@ Thumbs.db
 *.tmp
 npm-debug.log*
 pnpm-debug.log*
+
+# Vercel project links, pulled settings, and local builds
+.vercel/
+
+apps/web/.semantic/

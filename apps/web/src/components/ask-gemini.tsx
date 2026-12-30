@@ -12,16 +12,25 @@ export function AskGemini({
 }) {
   const [busy, setBusy] = useState(false),
     [result, set] = useState<Result>();
+  const [prior, remember] = useState("");
   async function send() {
     setBusy(true);
     try {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "question", question, consent: true }),
+        body: JSON.stringify({
+          kind: "question",
+          question:
+            prior && prior !== question && question.length < 425
+              ? ("Follow-up: " + question + " | Prior question: " + prior).slice(0, 500)
+              : question,
+          consent: true,
+        }),
       });
       if (!res.ok) throw Error();
       set(await res.json());
+      remember(question);
     } catch {
       set({
         text: "Couldn’t reach Gemini. Try the workspace shortcuts or ask again later.",
@@ -34,12 +43,27 @@ export function AskGemini({
   return (
     <section>
       <p>
-        Send your question and up to six matching workspace excerpts to Gemini. Google may use
-        free-tier inputs to improve its products. Only send information your team permits.
+        Send your question, the previous question if it fits, and up to six matching workspace
+        excerpts to Gemini. Google may use free-tier inputs to improve its products. Only send
+        information your team permits.
       </p>
       <button disabled={busy || question.trim().length < 3 || question.length > 500} onClick={send}>
         {busy ? "Checking sources…" : "Share excerpts and ask Gemini"}
       </button>
+      {prior && (
+        <p>
+          Previous question · {prior}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              remember("");
+              set(undefined);
+            }}
+          >
+            Clear context
+          </button>
+        </p>
+      )}
       {result && (
         <div aria-live="polite">
           <p>{result.text}</p>

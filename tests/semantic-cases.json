@@ -1,0 +1,62 @@
+[
+  [
+    "The checkout release is blocked by rejected card payments at the billing gateway.",
+    "Which launch depends on fixing credit card declines?",
+    "Why can't shoppers pay for their orders?"
+  ],
+  [
+    "Identity service fix for expired password reset links and sign-in failures.",
+    "How can users recover access when the login link expires?",
+    "Where is the account recovery bug?"
+  ],
+  [
+    "Reschedule the design critique because the calendar invites show the wrong time zone.",
+    "Which meeting invitations have incorrect local hours?",
+    "What appointment needs a timezone adjustment?"
+  ],
+  [
+    "The iOS application crashes on startup after upgrading the mobile SDK.",
+    "Why does the iPhone app close when opened?",
+    "What broke after the mobile library upgrade?"
+  ],
+  [
+    "Database backups failed overnight and the restore drill has been postponed.",
+    "Are disaster recovery snapshots usable?",
+    "Which data restoration exercise was delayed?"
+  ],
+  [
+    "Warehouse inventory is exhausted and shipping will resume after restocking.",
+    "Why are customer parcels waiting for stock?",
+    "When can we ship orders from the warehouse again?"
+  ],
+  [
+    "Customer support needs French and Spanish translations for the help center.",
+    "Which knowledge base articles need localization?",
+    "Who is preparing multilingual customer help?"
+  ],
+  [
+    "Revoke administrator permissions for departing contractors during offboarding.",
+    "Which access rights must be removed when freelancers leave?",
+    "How are we handling contractor exits?"
+  ],
+  [
+    "Build pipeline failed because the continuous integration runner ran out of disk space.",
+    "What stopped CI jobs from compiling?",
+    "Why is the build machine out of storage?"
+  ],
+  [
+    "Reduce dashboard latency by caching analytics queries and profiling slow charts.",
+    "Which graphs take too long to load?",
+    "How can we speed up reporting pages?"
+  ],
+  [
+    "Finance approved the annual hiring budget for three engineering positions.",
+    "How many developers can recruitment bring on board?",
+    "What staffing expenses did the finance team authorize?"
+  ],
+  [
+    "Email delivery bounced because the sender domain failed SPF validation.",
+    "Why are outgoing messages rejected by inbox providers?",
+    "What sender authentication issue caused mail bounces?"
+  ]
+]

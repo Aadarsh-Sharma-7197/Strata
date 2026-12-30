@@ -1,3 +1,4 @@
+import { privateSource } from "./imports";
 import { quotaLedger } from "@strata/ai";
 import { z } from "zod";
 import type { Data } from "./team";
@@ -27,7 +28,7 @@ export function sources(data: Data, question: string) {
       text: t.key + " " + t.title + " · " + t.status + " · " + t.due + " " + t.body,
     })),
     ...data.notes
-      .filter((n) => !n.ref?.startsWith("gmail:") && !n.ref?.startsWith("calendar:"))
+      .filter((n) => !privateSource(n.ref))
       .map((n) => ({ id: n.id, text: n.type + " · " + n.title + " " + n.body })),
     ...data.messages.map((m) => ({ id: m.id, text: m.body })),
     ...data.projects.map((p) => ({ id: p.id, text: p.title + " " + p.body })),
@@ -72,11 +73,32 @@ export async function answer(
           ],
         },
         contents: [{ parts: [{ text: JSON.stringify({ question, records }) }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.1,
+          responseSchema: {
+            type: "OBJECT",
+            required: ["text", "citations"],
+            properties: {
+              text: { type: "STRING" },
+              citations: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  required: ["id", "quote"],
+                  properties: {
+                    id: { type: "STRING" },
+                    quote: { type: "STRING" },
+                  },
+                },
+              },
+            },
+          },
+        },
       }),
     },
   );
-  if (!r.ok) throw Error("Provider unavailable");
+  if (!r.ok) throw Error("Provider unavailable HTTP " + r.status);
   const json = await r.json();
   const result = z
     .object({

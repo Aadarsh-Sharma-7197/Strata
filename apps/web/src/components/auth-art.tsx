@@ -38,7 +38,7 @@ function Orbit() {
                 className="orbit-wave"
                 style={{ animationDelay: -i * 0.16 + "s" }}
                 rx="82"
-                ry={117 + Math.sin((i * Math.PI) / 17) * 54}
+                ry={(117 + Math.sin((i * Math.PI) / 17) * 54).toFixed(4)}
                 fill="none"
                 stroke="#e1eeff"
                 strokeWidth="1.4"

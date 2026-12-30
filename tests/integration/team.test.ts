@@ -113,3 +113,71 @@ it("archives each decision with a dated task snapshot", () => {
   apply(data, { kind: "repo", project, repo: "org/site" }, owner, members);
   expect(data.projects[0]?.repo).toBe("org/site");
 });
+
+it("finds a delay from project chat without a selected task and proposes downstream changes", () => {
+  const { data, project, api, qa } = create();
+  for (const body of [
+    "API might slip by two days",
+    "No delay of two days on API",
+    "API is delayed by two days?",
+    "API and Copy delayed by two days",
+    "API latest release in two days",
+  ]) {
+    apply(data, { kind: "message", project, task: "", body }, member, members);
+  }
+  expect(data.risks).toHaveLength(0);
+  const id = apply(
+    data,
+    { kind: "message", project, task: "", body: "The API is delayed by two days" },
+    member,
+    members,
+  );
+  expect(data.risks[0]?.changes.map((c) => c.id)).toEqual([api.id, qa.id]);
+  expect(qa.due).toBe("2027-03-09");
+  apply(data, { kind: "review", id, choice: "Approve" }, owner, members);
+  expect(qa.due).toBe("2027-03-11");
+  apply(
+    data,
+    { kind: "message", project, task: "", body: api.key + " is slipping by one day" },
+    member,
+    members,
+  );
+  expect(data.risks[0]?.state).toBe("Pending");
+});
+import { parseMeetingTranscript } from "@strata/ai";
+it("preserves action and decision labels and rejects tentative statements", () => {
+  const result = parseMeetingTranscript(
+    "Decision: Ship on Friday.\nAction: Review the API.\nSam: I'll draft the release notes.\nLee: Have we decided?\nLee: I will not own QA.",
+  );
+  expect(result.decisions).toHaveLength(1);
+  expect(result.actions).toHaveLength(2);
+  expect(result.actions[0]?.proposedOwnerName).toBeNull();
+  expect(result.actions[1]?.proposedOwnerName).toBe("Sam");
+});
+
+it.each(["parallel", "delegate", "defer"] as const)(
+  "recalculates and audits %s only after manager approval",
+  (mode) => {
+    const { data, project, api, qa } = create();
+    const id = apply(
+      data,
+      { kind: "message", project, task: api.id, body: "Delayed by two days" },
+      member,
+      members,
+    );
+    const before = structuredClone(data.tasks);
+    const strategy =
+      mode === "delegate" ? { mode, task: qa.id, owner: member.id } : { mode, task: qa.id };
+    const action = { kind: "review", choice: "Approve", id, strategy } as const;
+    expect(() => apply(data, action, member, members)).toThrow();
+    expect(data.tasks).toEqual(before);
+    apply(data, action, owner, members);
+    expect(data.risks[0]?.recovery?.option.mode).toBe(mode);
+    expect(qa.due).toBe(
+      mode === "parallel" ? "2027-03-09" : mode === "delegate" ? "2027-03-11" : "",
+    );
+    if (mode === "delegate") expect(qa.owner).toBe(member.id);
+    if (mode === "parallel") expect(qa.after).toEqual([]);
+    expect(() => apply(data, action, owner, members)).toThrow();
+  },
+);

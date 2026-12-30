@@ -1,3 +1,4 @@
+import { tracked } from "./run-ledger";
 import { digest } from "./insights";
 import type { Data } from "./team";
 import { getMongoDb } from "@strata/db";
@@ -25,15 +26,24 @@ export async function snapshot(workspace: string, data: Data, actor: string, day
     report.sources.length &&
     process.env.STRATA_AI_MODE === "gemini_free" &&
     process.env.GEMINI_API_KEY &&
-    process.env.GEMINI_MODEL &&
-    (await aiBudget(setting.ownerId))
+    process.env.GEMINI_MODEL
   ) {
     try {
-      const res = await answer(
-        data,
-        "Summarize this week's progress, risks and next steps. " + report.metrics.join(", "),
-        setting.ownerId,
-        report.sources.map((s) => ({ id: s.id, text: s.text.slice(0, 750), score: 1 })),
+      const res = await tracked(
+        workspace,
+        actor,
+        "Weekly AI summary",
+        async () => {
+          if (!(await aiBudget(setting.ownerId)))
+            throw Object.assign(Error("Summary quota"), { status: 429 });
+          return answer(
+            data,
+            "Summarize this week's progress, risks and next steps. " + report.metrics.join(", "),
+            setting.ownerId,
+            report.sources.map((s) => ({ id: s.id, text: s.text.slice(0, 750), score: 1 })),
+          );
+        },
+        { consent: true, version: data.version },
       );
       if (res.links.length) summary = res.text;
     } catch {

@@ -17,6 +17,7 @@ export default async function Workspace({ params }: { params: Promise<{ workspac
     root(await getMongoDb(), workspaceId),
   ]);
   const props = {
+    initialTime: Date.now(),
     me: { name: user.name, id: user.id },
     workspace: context.workspace,
     all,

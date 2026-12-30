@@ -1,7 +1,13 @@
 "use client";
+import { Controls } from "./workspace-controls";
+import { MailSettings } from "./mail-settings";
+import { RunHistory } from "./run-history";
 import { AskGemini } from "./ask-gemini";
 import { TeamAccess } from "./team-access";
 import { FindWork, Similar } from "./find-work";
+import { Intelligence, Planner } from "./planner";
+import { Timeline } from "./timeline-plan";
+import { DependencyGraph } from "./dependency-graph";
 import { ImpactLab, Pulse } from "./impact-lab";
 import { Connections } from "./connections";
 import { download } from "./load-board";
@@ -80,10 +86,20 @@ type Props = {
   team: Member[];
   all: UserWorkspaceSummary[];
   initial: Data;
+  initialTime: number;
   ai: boolean;
   push: boolean;
 };
-export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, ai, push }: Props) {
+export function PersonalWorkspaceClient({
+  me,
+  workspace: w,
+  team,
+  all,
+  initial,
+  initialTime,
+  ai,
+  push,
+}: Props) {
   const router = useRouter(),
     url = "/api/workspaces/" + w.id + "/board",
     admin = w.role !== "member";
@@ -94,6 +110,10 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
     [tid, task] = useState(""),
     [modal, display] = useState<Dialog | null>(null),
     [nid, note] = useState(""),
+    [network, online] = useState(true),
+    [syncError, stalled] = useState(false),
+    [feed, filterFeed] = useState("All"),
+    [ready, setReady] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [notice, tell] = useState(""),
@@ -107,22 +127,45 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
 
   const dialog = useRef<HTMLDialogElement>(null),
     last = useRef(0);
+  const [now, setNow] = useState(initialTime);
+  useEffect(() => {
+    setReady(true);
+    const updateNetwork = () => {
+      online(navigator.onLine);
+      if (navigator.onLine) reload.current();
+    };
+    try {
+      filterFeed(localStorage.getItem("feed-" + w.id + "-" + me.id) || "All");
+    } catch {
+      filterFeed("All");
+    }
+    online(navigator.onLine);
+    window.addEventListener("online", updateNetwork);
+    window.addEventListener("offline", updateNetwork);
+    const update = () => setNow(Date.now());
+    update();
+    const timer = window.setInterval(update, 60000);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", updateNetwork);
+      window.removeEventListener("offline", updateNetwork);
+    };
+  }, [w.id, me.id]);
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: w.timezone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(now);
   const current = d.projects.find((p) => p.id === pid) ?? d.projects[0],
     tasks = d.tasks.filter((t) => t.project === current?.id),
     selected = d.tasks.find((t) => t.id === tid),
     doc = d.notes.find((n) => n.id === nid),
     risk = d.risks.find((r) => r.id === nid);
   const open = d.tasks.filter((t) => t.status !== "Done"),
+    openIds = new Set(open.map((t) => t.id)),
     mine = open.filter((t) => t.owner === me.id),
-    blocked = open.filter(
-      (t) => t.status === "Blocked" || t.after.some((id) => open.some((b) => b.id === id)),
-    ),
+    blocked = open.filter((t) => t.status === "Blocked" || t.after.some((id) => openIds.has(id))),
     risks = d.risks.filter((r) => r.state === "Pending"),
     events = d.history,
     unread = Math.max(0, events.length - (d.read[me.id] || 0));
@@ -150,6 +193,23 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
     if (["Documents", "Meetings", "Review", "Read"].includes(kind)) note(id);
     else task(id);
     display(kind);
+  }
+  function changeGuide(visible: boolean) {
+    guideSet(visible);
+    try {
+      if (visible) localStorage.removeItem("guide-" + w.id);
+      else localStorage.setItem("guide-" + w.id, "off");
+    } catch {
+      // Browser preferences may restrict storage. Keep the in-memory setting.
+    }
+  }
+  function startTour() {
+    try {
+      localStorage.removeItem("strata-tour-step-" + w.id);
+    } catch {
+      // The tour can still run from its first step.
+    }
+    setTourOpen(true);
   }
   function openTask(t: Task) {
     project(t.project);
@@ -179,7 +239,11 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
     };
     hash();
     window.addEventListener("hashchange", hash);
-    guideSet(localStorage.getItem("guide-" + w.id) !== "off");
+    try {
+      guideSet(localStorage.getItem("guide-" + w.id) !== "off");
+    } catch {
+      guideSet(true);
+    }
     const keys = (e: KeyboardEvent) => {
       if (e.key === "Escape") toggle(false);
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
@@ -205,6 +269,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
     const handle = setTimeout(() => tell(""), 5000);
     return () => clearTimeout(handle);
   }, [notice]);
+  const memberScope = JSON.stringify(members.map((m) => m.id).sort());
   const snapshot = useRef({ modal, busy, version: d.version }),
     reload = useRef<() => void>(() => {});
   useEffect(() => {
@@ -217,9 +282,14 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
   useEffect(() => {
     let stop = false,
       disconnect = () => {},
-      loading = false;
+      loading = false,
+      queued = false;
     async function poll() {
-      if (document.hidden || loading || stop) return;
+      if (document.hidden || stop) return;
+      if (loading) {
+        queued = true;
+        return;
+      }
       loading = true;
       try {
         const r = await fetch(url + "?since=" + snapshot.current.version, { cache: "no-store" });
@@ -228,8 +298,12 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
           location.replace("/app");
           return;
         }
-        if (!r.ok) return;
+        if (!r.ok) {
+          stalled(true);
+          return;
+        }
         const res = await r.json();
+        stalled(false);
         if (res.pointer) res.data = await download(url, res.pointer);
         if (stop) return;
         if (res.members.find((x: Member) => x.id === me.id)?.role !== w.role) {
@@ -243,8 +317,13 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
         }
       } catch {
         connected(false);
+        stalled(true);
       } finally {
         loading = false;
+        if (queued) {
+          queued = false;
+          void poll();
+        }
       }
     }
     if (push) disconnect = subscribe(url, w.id, poll, connected);
@@ -268,9 +347,14 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
       clearInterval(pulse);
       window.removeEventListener("focus", poll);
     };
-  }, [url, w.id, push, me.id, w.role]);
-  async function save(action: Action) {
+  }, [url, w.id, push, me.id, w.role, memberScope]);
+  const [undo, revert] = useState<{ task: Task; version: number }>();
+  async function save(action: Action, previous?: Task) {
     if (busy) return;
+    if (!navigator.onLine) {
+      fail("Offline. Reconnect and try again.");
+      return;
+    }
     wait(true);
     fail("");
     tell("");
@@ -287,6 +371,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
       }
       const data: Data = res.pointer ? await download(url, res.pointer) : res.data;
       set(data);
+      revert(previous ? { task: previous, version: data.version } : undefined);
       teamSet(res.members);
       refresh(false);
       if (action.kind === "project") go("Projects", res.created);
@@ -299,7 +384,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
         }
       } else if (action.kind === "note") go(action.type, action.project);
       else if (action.kind === "review" && action.choice === "Revise") show("Review", action.id);
-      else close();
+      else if (modal && snapshot.current.modal === modal) close();
       tell(action.kind === "seen" ? "Caught up" : data.history[0]?.text || "Saved");
     } catch (e) {
       fail((e as Error).message);
@@ -370,9 +455,9 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
       )}
     </div>
   );
-  const activity = (count: number) =>
-    count && events.length ? (
-      events.slice(0, count).map((e) => (
+  const activity = (count: number, items = events) =>
+    count && items.length ? (
+      items.slice(0, count).map((e) => (
         <button key={e.id} className="line" onClick={() => source(e.target)}>
           <span>
             <small>
@@ -453,14 +538,16 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
           Try a sample
         </button>
         {ai && <button onClick={() => show("Project")}>Plan with AI</button>}
-        <button onClick={() => {
-          localStorage.removeItem("strata-tour-step-" + w.id);
-          setTourOpen(true);
-        }}>Take a tour</button>
         <button
           onClick={() => {
-            localStorage.setItem("guide-" + w.id, "off");
-            guideSet(false);
+            startTour();
+          }}
+        >
+          Take a tour
+        </button>
+        <button
+          onClick={() => {
+            changeGuide(false);
           }}
         >
           Dismiss
@@ -533,9 +620,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
             ))}
           </div>
         )}
-        {ai && q && modal !== "Search" && (
-          <AskGemini key={query} question={query} source={source} url={url} />
-        )}
+        {ai && q && modal !== "Search" && <AskGemini question={query} source={source} url={url} />}
         {query === questions[6] && d.risks[0] && (
           <p>
             {d.risks[0].body} The schedule follows linked tasks in order, skipping weekends.{" "}
@@ -575,7 +660,14 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
           ) : query === questions[6] ? (
             listRisks(d.risks)
           ) : (
-            <FindWork key={q} q={q} d={d} source={source} owner={w.role === "owner"} url={url} />
+            <FindWork
+              members={members}
+              q={q}
+              d={d}
+              source={source}
+              owner={w.role === "owner"}
+              url={url}
+            />
           ))}
       </div>
     );
@@ -601,6 +693,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
           <Menu size={18} />
         </button>
         <select
+          disabled={!ready}
           aria-label="Switch workspace"
           data-tour="workspace-switcher"
           value={w.id}
@@ -644,8 +737,13 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
         </button>
         <button
           onClick={async () => {
-            await fetch("/api/auth/logout", { method: "POST" });
-            location.assign("/signin");
+            try {
+              const response = await fetch("/api/auth/logout", { method: "POST" });
+              if (!response.ok) throw new Error();
+              location.replace("/signin");
+            } catch {
+              fail("Couldn’t sign out. Check your connection and try again.");
+            }
           }}
         >
           Sign out
@@ -684,6 +782,16 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
           </div>
           {actions}
         </div>
+        {!network || syncError ? (
+          <p role="alert">
+            {network
+              ? "Refresh failed. Your last loaded copy is visible."
+              : "Offline. Reconnect before saving."}{" "}
+            <button onClick={() => reload.current()}>Retry refresh</button>
+          </p>
+        ) : (
+          <small>{live ? "Live updates" : "Periodic refresh"}</small>
+        )}
         {!modal && error && <p role="alert">{error}</p>}
         {!modal && notice && <p role="status">{notice}</p>}
         <div className="desk-page" key={view}>
@@ -749,14 +857,17 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
             </section>
           )}
           {view === "Overview" && (
-            <Pulse
-              data={d}
-              person={person}
-              source={source}
-              url={url}
-              admin={w.role === "owner"}
-              ai={ai}
-            />
+            <>
+              <Intelligence data={d} today={today} person={person} source={source} />
+              <Pulse
+                data={d}
+                person={person}
+                source={source}
+                url={url}
+                admin={w.role === "owner"}
+                ai={ai}
+              />
+            </>
           )}
           {view === "Overview" && (
             <section>
@@ -772,9 +883,37 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
             )}
           {view === "Inbox" && (
             <>
+              <MailSettings key={w.id} id={w.id} />
               <p>Your team’s changes, newest first. {unread} unread.</p>
               {!!unread && <button onClick={() => save({ kind: "seen" })}>Mark all read</button>}
-              {activity(events.length)}
+              <label>
+                Inbox view on this device
+                <select
+                  value={feed}
+                  onChange={(e) => {
+                    filterFeed(e.target.value);
+                    try {
+                      localStorage.setItem("feed-" + w.id + "-" + me.id, e.target.value);
+                    } catch {
+                      tell("Inbox view saved for this session only.");
+                    }
+                  }}
+                >
+                  {["All", "Assigned to me", "Decisions", "Unread"].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              {activity(
+                events.length,
+                feed === "Unread"
+                  ? events.slice(0, unread)
+                  : feed === "Decisions"
+                    ? events.filter((e) => d.risks.some((r) => r.id === e.target))
+                    : feed === "Assigned to me"
+                      ? events.filter((e) => mine.some((t) => t.id === e.target))
+                      : events,
+              )}
             </>
           )}
           {view === "Calendar" && (
@@ -807,15 +946,47 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
                 <button onClick={() => go("Team chat")}>Discuss project</button>
                 <button onClick={() => go("Documents")}>Project notes</button>
               </div>
+              {tasks.length > 0 && (
+                <DependencyGraph
+                  key={current.id}
+                  tasks={tasks}
+                  link={(t, from) => save({ ...t, kind: "task", after: [...t.after, from] }, t)}
+                  open={openTask}
+                  edit={(t) => show("Task", t.id)}
+                />
+              )}
+              {undo && undo.version === d.version && undo.task.project === current.id && (
+                <button disabled={busy} onClick={() => save({ ...undo.task, kind: "task" })}>
+                  Undo change to {undo.task.key}
+                </button>
+              )}
               {tasks.length ? (
                 <div className="board">
                   {statusList.map((status) => (
-                    <section key={status}>
+                    <section
+                      key={status}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const t = tasks.find(
+                          (t) => t.id === e.dataTransfer.getData("application/x-strata-card"),
+                        );
+                        if (t && t.status !== status)
+                          void save({ ...t, kind: "task", status: status as Task["status"] }, t);
+                      }}
+                    >
                       <small>{status}</small>
                       {tasks
                         .filter((t) => t.status === status)
                         .map((t) => (
-                          <button onClick={() => openTask(t)} key={t.id}>
+                          <button
+                            draggable
+                            onDragStart={(e) =>
+                              e.dataTransfer.setData("application/x-strata-card", t.id)
+                            }
+                            onClick={() => openTask(t)}
+                            key={t.id}
+                          >
                             <small>
                               {t.key} · {t.priority}
                             </small>
@@ -837,6 +1008,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
               )}
               <details>
                 <summary>Project timeline</summary>
+                <Timeline tasks={tasks} today={today} target={current.due} open={openTask} />
                 {rows(sorted(tasks))}
               </details>
             </>
@@ -882,6 +1054,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
               ) : (
                 <p>Reviewed and replaced suggestions will appear here.</p>
               )}
+              {admin && <RunHistory id={w.id} members={members} />}
             </>
           )}
           {view === "Members" && (
@@ -911,7 +1084,9 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
               </p>
               <p>
                 Updates ·{" "}
-                {live ? "Connected to Ably" : "Periodic refresh while the workspace is open"}
+                {live
+                  ? "Connected via WebSocket · Ably"
+                  : "Periodic refresh while the workspace is open"}
               </p>
               {current && (
                 <Connections
@@ -936,8 +1111,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
                 <button onClick={() => show("Workspace")}>Create another workspace</button>
                 <button
                   onClick={() => {
-                    localStorage.removeItem("guide-" + w.id);
-                    guideSet(true);
+                    changeGuide(true);
                     go("Home");
                   }}
                 >
@@ -945,7 +1119,9 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
                 </button>
                 <button onClick={() => go("Members")}>Members</button>
                 <Link href="/privacy">Privacy</Link>
+                <Link href="/terms">Terms</Link>
               </div>
+              <Controls key={w.id} data={d} url={url} owner={w.role === "owner"} />
             </>
           )}
         </div>
@@ -960,6 +1136,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
           {modal === "Project" && <ProjectForm save={save} ai={ai} url={url} sample={sample} />}
           {modal === "Task" && current && (
             <TaskForm
+              url={url}
               save={save}
               task={selected}
               data={d}
@@ -970,7 +1147,13 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
           )}
           {modal === "Invite" && <InviteForm id={w.id} />}
           {(modal === "Meetings" || modal === "Documents") && current && (
-            <NoteForm save={save} type={modal} note={doc} project={current.id} />
+            <NoteForm
+              audioWorkspace={ai ? w.id : undefined}
+              save={save}
+              type={modal}
+              note={doc}
+              project={current.id}
+            />
           )}
           {modal === "Read" && doc && (
             <>
@@ -1052,6 +1235,12 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
                   {rows(d.tasks.filter((t) => selected.after.includes(t.id)))}
                 </>
               )}
+              {d.tasks.some((t) => t.after.includes(selected.id)) && (
+                <>
+                  <h2>Dependent tasks</h2>
+                  {rows(d.tasks.filter((t) => t.after.includes(selected.id)))}
+                </>
+              )}
               {d.tasks.some((t) => t.parent === selected.id) && (
                 <>
                   <h2>Subtasks</h2>
@@ -1106,7 +1295,11 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
                   <textarea
                     required
                     name="body"
-                    placeholder="Share progress or tell your team about a change…"
+                    placeholder={
+                      selected
+                        ? "Share progress or report a delay…"
+                        : "Mention a task key, e.g. STR-1 is delayed by two days."
+                    }
                   />
                 </label>
                 {selected && (
@@ -1149,6 +1342,20 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
                   : risk.changes.length - 1 + " other tasks depend on this change."}{" "}
                 {risk.reviewer ? "Reviewed by " + person(risk.reviewer) : ""}
               </p>
+              {risk.recovery && <p>{risk.recovery.reason}</p>}
+              {risk.state === "Pending" && (
+                <Planner
+                  key={risk.id}
+                  tasks={d.tasks}
+                  risk={risk}
+                  members={members}
+                  admin={admin}
+                  save={save}
+                  ai={ai}
+                  url={url}
+                  source={source}
+                />
+              )}
               {risk.changes.map((c) => (
                 <div className="line" key={c.id}>
                   {find(c.id)?.title}
@@ -1182,6 +1389,7 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
                                 project: risk.project,
                                 source: risk.messageId,
                                 reason: risk.body,
+                                recovery: risk.recovery,
                                 decisions: risk.decisions,
                               },
                               null,
@@ -1261,12 +1469,10 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
             <HelpGuidesContent
               onStartTour={() => {
                 close();
-                localStorage.removeItem("strata-tour-step-" + w.id);
-                setTourOpen(true);
+                startTour();
               }}
               onResetGuide={() => {
-                localStorage.removeItem("guide-" + w.id);
-                guideSet(true);
+                changeGuide(true);
                 go("Home");
               }}
               onOpenProjects={() => go("Projects")}
@@ -1279,7 +1485,9 @@ export function PersonalWorkspaceClient({ me, workspace: w, team, all, initial, 
         open={tourOpen}
         workspaceId={w.id}
         onClose={() => setTourOpen(false)}
-        onComplete={() => tell("Interactive tour completed. You can replay it anytime from Help (?).")}
+        onComplete={() =>
+          tell("Interactive tour completed. You can replay it anytime from Help (?).")
+        }
         onNavigate={(v) => go(v)}
       />
     </div>

@@ -1,6 +1,7 @@
 import { needsConfirmation } from "@/lib/real-auth";
 import { allow, limited } from "@/lib/usage";
-import { deliver, preview } from "@/lib/delivery";
+import { accountMail } from "@/lib/mail-outbox";
+import { mailReady, preview } from "@/lib/delivery";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createSession, ensureAuthIndexes, registerUser } from "@strata/db";
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
         process.env.STRATA_ENV_MODE === "private_dev" ||
         process.env.STRATA_REQUIRE_VERIFICATION === "true") &&
       !preview() &&
-      !(process.env.EMAIL_FROM && process.env.RESEND_API_KEY && process.env.NEXT_PUBLIC_APP_URL)
+      !mailReady()
     )
       return NextResponse.json(
         { error: { message: "Registration requires email delivery. Contact your administrator." } },
@@ -49,11 +50,13 @@ export async function POST(req: Request) {
 
     const path = "/verify-email?token=" + encodeURIComponent(verificationToken);
     const devPreviewUrl = preview() ? path : null;
-    if (!devPreviewUrl) await deliver(user.email, path, "Verify your Strata email");
-    const res = NextResponse.json(
-      { user, nextUrl: needsConfirmation(user) ? "/confirm" : "/onboarding", devPreviewUrl },
-      { status: 201 },
-    );
+    const sent = devPreviewUrl ? false : await accountMail("verify", user.email, path);
+    const nextUrl = !needsConfirmation(user)
+      ? "/onboarding"
+      : sent || devPreviewUrl
+        ? "/confirm"
+        : "/confirm?delivery=failed";
+    const res = NextResponse.json({ user, nextUrl, devPreviewUrl }, { status: 201 });
     res.cookies.set(REAL_SESSION_COOKIE, rawToken, setSessionCookieOptions(expiresAt));
     return res;
   } catch (err) {

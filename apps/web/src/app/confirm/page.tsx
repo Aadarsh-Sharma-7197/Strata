@@ -1,10 +1,15 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AuthSplitLayout } from "@/components/auth-split-layout";
 export default function Confirm() {
   const [message, set] = useState(""),
     [busy, wait] = useState(false),
     [link, preview] = useState("");
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("delivery") === "failed") {
+      set("Your account was created, but the verification email couldn’t be sent. Try resending it.");
+    }
+  }, []);
   async function resend() {
     wait(true);
     try {

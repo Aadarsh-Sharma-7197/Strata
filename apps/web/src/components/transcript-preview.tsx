@@ -92,7 +92,7 @@ export function TranscriptPreview() {
                   <i
                     key={i}
                     style={{
-                      height: 14 + Math.abs(Math.sin(i * 0.48) * Math.cos(i * 0.79)) * 82 + "%",
+                      height: (14 + Math.abs(Math.sin(i * 0.48) * Math.cos(i * 0.79)) * 82).toFixed(4) + "%",
                       animationDelay: i * 0.03 + "s",
                     }}
                   />

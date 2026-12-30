@@ -302,17 +302,6 @@
 body:has([aria-modal="true"]) {
   overflow: hidden;
 }
-main > section,
-main > div > section,
-[data-reveal] {
-  transition:
-    opacity 0.65s,
-    translate 0.7s var(--ease-panel);
-}
-.await-entry:not(:focus-within) {
-  opacity: 0.12;
-  translate: 0 24px;
-}
 main:not(:has(.hero)) {
   animation: headline 0.45s var(--ease-panel);
 }
@@ -449,10 +438,6 @@ main:not(:has(.hero)) {
   .building.raised,
   .tile-pad button[data-current="true"] {
     transform: none;
-  }
-  .await-entry {
-    opacity: 1 !important;
-    translate: none !important;
   }
   .scroll-copy span {
     animation: none;
@@ -765,9 +750,6 @@ nav[aria-label="Project sections"] a:hover {
 }
 main:has(.hero) section[aria-label="Release review"] {
   scroll-margin-top: 80px;
-}
-main > section.await-entry * {
-  animation-play-state: paused !important;
 }
 .workspace-body .grid > a:nth-child(3n + 1):hover {
   background: var(--brief-tint);

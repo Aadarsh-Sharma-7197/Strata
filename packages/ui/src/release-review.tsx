@@ -632,7 +632,7 @@ export function ReleaseReview({
     },
   };
 
-  const labels=["AI Intelligence","Knowledge & documents","Team collaboration","Projects & tasks","Workspace & members"];
+  const labels=["AI planning","Knowledge & documents","Team collaboration","Projects & tasks","Workspace & members"];
 const current=platform?{title:labels[layerIndex],desc:[
 "Review suggested tasks before adding them to a project.",
 "Keep your notes, decisions and meeting follow-ups searchable.",

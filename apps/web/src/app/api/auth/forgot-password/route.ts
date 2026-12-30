@@ -1,5 +1,6 @@
 import { allow, limited } from "@/lib/usage";
-import { deliver, preview } from "@/lib/delivery";
+import { accountMail } from "@/lib/mail-outbox";
+import { mailReady, preview } from "@/lib/delivery";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createPasswordResetRequest } from "@strata/db";
@@ -19,10 +20,7 @@ export async function POST(req: Request) {
     );
   }
 
-  if (
-    !preview() &&
-    (!process.env.EMAIL_FROM || !process.env.RESEND_API_KEY || !process.env.NEXT_PUBLIC_APP_URL)
-  )
+  if (!preview() && !mailReady())
     return NextResponse.json(
       { message: "Email delivery is unavailable. Contact your workspace administrator." },
       { status: 503 },
@@ -31,7 +29,7 @@ export async function POST(req: Request) {
   const { token } = await createPasswordResetRequest(parsed.data.email);
   const path = token ? "/reset-password?token=" + encodeURIComponent(token) : null;
   const devPreviewUrl = preview() ? path : null;
-  if (path && !devPreviewUrl) await deliver(parsed.data.email, path, "Reset your Strata password");
+  if (path && !devPreviewUrl) await accountMail("reset", parsed.data.email, path);
   return NextResponse.json({
     ok: true,
     message: "If an account exists for that email, a reset link has been prepared.",

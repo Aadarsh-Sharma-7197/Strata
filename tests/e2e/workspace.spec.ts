@@ -15,7 +15,14 @@ test("a team can join, assign, discuss, approve and recover their work", async (
     other = "peer" + email,
     pw = "Local." + id;
   const failures: string[] = [];
-  page.on("pageerror", (e) => failures.push(page.url() + " " + e.message));
+  const monitor = (p: Page) => {
+    p.on("pageerror", (e) => failures.push(new URL(p.url()).pathname + " " + e.message));
+    p.on("console", (m) => {
+      if (m.type() === "error")
+        failures.push(new URL(p.url()).pathname + " " + m.text().slice(0, 500));
+    });
+  };
+  monitor(page);
   const screenshot = async (name: string) => {
     if (process.env.STRATA_CAPTURE) {
       await page.waitForTimeout(850);
@@ -39,6 +46,16 @@ test("a team can join, assign, discuss, approve and recover their work", async (
     await p.locator("input[type=password]").fill(pw);
     await button(p, "Create account").click();
   }
+  if (info.project.name === "tablet-768")
+    await page.addInitScript(() => {
+      if (location.pathname.startsWith("/app/w/")) {
+        Object.defineProperty(window, "localStorage", {
+          get() {
+            throw new DOMException("Storage disabled", "SecurityError");
+          },
+        });
+      }
+    });
   await page.goto("/");
   await page.waitForTimeout(950);
   await screenshot("after-home");
@@ -68,6 +85,7 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   await page.waitForURL("**/app/w/*");
   const home = page.url();
   const peer = await browser.newPage();
+  monitor(peer);
   await peer.goto(invite);
   await peer.getByRole("link", { name: "Create account" }).click();
   await register(peer, other, "Mina Young");
@@ -76,6 +94,12 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   await page.reload();
   await expect(page.getByText("Welcome, Alex.")).toBeVisible();
   await screenshot("after-workspace");
+  await click("Take a tour");
+  await expect(page.getByText("Switch or create workspaces")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("Organized around what you do")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await click("Dismiss");
   for (const [name, date] of [
     ["Backend API", "2027-03-08"],
     ["Run tests", "2027-03-09"],
@@ -90,6 +114,61 @@ test("a team can join, assign, discuss, approve and recover their work", async (
     await submit("Create task");
     await expect(box).not.toBeVisible();
   }
+  await nav("Projects");
+  const graph = page.getByRole("region", { name: "Dependency graph" });
+  const connectors = graph.locator("svg[aria-hidden] > path[marker-end]");
+  const node = (name: RegExp) => graph.getByRole("button", { name });
+  await expect(connectors).toHaveCount(1);
+  await expect(node(/Run tests, Waiting, depends on Backend API/)).toBeVisible();
+  await node(/Backend API,/).click();
+  await expect(graph).toContainText("1 downstream");
+  await graph.getByRole("button", { name: "Edit dependencies" }).click();
+  await expect(box.getByRole("checkbox", { name: /Run tests/ })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await node(/Run tests,/).click();
+  await graph.getByRole("button", { name: "Open task" }).click();
+  await expect(box).toContainText("Waiting for");
+  await page.keyboard.press("Escape");
+  async function link(checked: boolean) {
+    await graph.getByRole("button", { name: "Edit dependencies" }).click();
+    await box.getByRole("checkbox", { name: "Backend API" }).setChecked(checked);
+    await submit("Save changes");
+    await expect(box).not.toBeVisible();
+    await expect(connectors).toHaveCount(Number(checked));
+  }
+  await link(false);
+  if (info.project.name === "desktop-1440") {
+    await node(/Backend API,/).dragTo(node(/Run tests,/));
+    await expect(connectors).toHaveCount(1);
+    await click("Critical path");
+    await expect(graph.locator("[data-critical=true]")).toHaveCount(2);
+    await click("Zoom in graph");
+    await click("Fit graph");
+    await click("Reset zoom");
+    await page.getByText("Project timeline", { exact: true }).click();
+    await expect(page.getByRole("region", { name: "Gantt schedule" }).locator("rect")).toHaveCount(
+      2,
+    );
+    await page.getByText("Project timeline", { exact: true }).click();
+    const board = page.locator(".board");
+    await board
+      .getByRole("button", { name: /Backend API/ })
+      .dragTo(board.locator("section").nth(1));
+    await expect(board.locator("section").nth(1)).toContainText("Backend API");
+    await page.getByRole("button", { name: /Undo change/ }).click();
+    await expect(board.locator("section").first()).toContainText("Backend API");
+  } else await link(true);
+  await page.reload();
+  await nav("Projects");
+  await expect(connectors).toHaveCount(1);
+  await expect(node(/Run tests, Waiting, depends on Backend API/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
+    true,
+  );
+  await graph.screenshot({
+    path: "test-results/graph-" + info.project.name + ".png",
+    animations: "disabled",
+  });
   await nav("My tasks", peer);
   await peer.getByText("Backend API", { exact: true }).first().click({ timeout: 30000 });
   await button(peer, "Comment or report delay").click();
@@ -100,11 +179,16 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   await peer.close();
   await page.reload();
   await nav("Approvals");
+  await click("Load activity");
+  await expect(page.getByText(/Message and delay check · Completed/).first()).toBeVisible();
   await page
     .getByText(/Backend API →/)
     .first()
     .click();
   await expect(box).toContainText("2027-03-11");
+  await box.getByText("Compare recovery plans").click();
+  await expect(box.getByRole("button", { name: "Approve parallel plan" })).toBeVisible();
+  await box.getByText("Compare recovery plans").click();
   await screenshot("after-review");
   await submit("Approve dates");
   await expect(box).not.toBeVisible();
@@ -119,6 +203,8 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   await page.locator(".impact-lab").scrollIntoViewIfNeeded();
   await screenshot("scenario");
   await page.getByText("What if a task slips?", { exact: true }).click();
+  await nav("Overview");
+  await expect(page.getByText("Delivery outlook", { exact: true })).toBeVisible();
   await nav("AI assistant");
   await click("Explain this deadline change");
   await page
@@ -152,7 +238,6 @@ test("a team can join, assign, discuss, approve and recover their work", async (
       await page.screenshot({ path: "apps/web/public/tour/" + i + ".png" });
     };
     await nav("Home");
-    await click("Dismiss");
     await capture(0);
     await nav("Projects");
     await capture(1);
@@ -210,10 +295,38 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   await box.getByLabel("Search workspace").fill("Release notes");
   await expect(box).toContainText("QA follows");
   await page.keyboard.press("Escape");
+  await nav("Settings");
+  await expect(page.getByText(/Personal AI requests today/)).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(page.getByRole("button", { name: "Retry refresh" })).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByRole("button", { name: "Retry refresh" })).not.toBeVisible();
+  const exported = page.waitForEvent("download");
+  await click("Export workspace board");
+  expect((await exported).suggestedFilename()).toBe("strata-workspace.json");
   await nav("Inbox");
+  await page.getByLabel("Inbox view on this device").selectOption("Decisions");
+  await page.getByLabel("Inbox view on this device").selectOption("All");
+  await page.getByText("Email preferences", { exact: true }).click();
+  await page.getByLabel("Weekly health report", { exact: true }).uncheck();
+  await expect(page.getByText(/Saved\. Scheduled email/)).toBeVisible();
+  await page.getByLabel("Weekly health report", { exact: true }).check();
+  await expect(page.getByText(/Saved\. Scheduled email/)).toBeVisible();
+  // Hold the inbox save until another dialog is open.
+  let resume!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/api/workspaces/*/board", async (route) => {
+    const req = route.request();
+    if (req.method() === "POST" && req.postDataJSON()?.action?.kind === "seen") await gate;
+    await route.continue();
+  });
   await click("Mark all read");
-  await expect(page.getByText(/0 unread/)).toBeVisible();
   await page.getByLabel("Switch workspace").selectOption("+");
+  await expect(box.getByLabel("Workspace name")).toBeDisabled();
+  resume();
+  await expect(page.getByText(/\b0 unread/)).toBeVisible();
   await box.getByLabel("Workspace name").fill("Other " + id);
   await submit("Create workspace");
   await expect(page.getByLabel("Switch workspace")).not.toHaveValue(
@@ -221,6 +334,19 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   );
   await page.getByLabel("Switch workspace").selectOption(new URL(home).pathname.split("/").pop()!);
   await page.waitForURL(home);
+  if (info.project.name === "desktop-1440") {
+    await page.evaluate(() => {
+      const fetch = window.fetch;
+      window.fetch = (input, init) => {
+        if (input !== "/api/auth/logout") return fetch(input, init);
+        window.fetch = fetch;
+        return Promise.reject(new TypeError("Offline"));
+      };
+    });
+    await click("Sign out");
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn’t sign out" })).toBeVisible();
+    expect(page.url()).toBe(home);
+  }
   await click("Sign out");
   await page.waitForURL("**/signin");
   await page.locator("input[type=email]").fill(email);

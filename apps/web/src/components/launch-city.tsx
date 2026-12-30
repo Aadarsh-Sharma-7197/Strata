@@ -242,18 +242,18 @@ function Building({ i }: { i: number }) {
 function Floor() {
   return (
     <>
-      {seq(24).flatMap((row) =>
-        seq(14).map((col) => {
-          const x = -24 + col * 72 + (row % 2) * 36,
+      {seq(26).flatMap((row) =>
+        seq(18).map((col) => {
+          const x = -312 + col * 72 + (row % 2) * 36,
             y = row * 20.66;
           const distances = stations.map((s) => Math.abs(s.x - x) + Math.abs(s.y - y) / 0.574);
           const min = Math.min(...distances),
             i = distances.indexOf(min);
           return (
-            <g key={row * 14 + col} transform={`translate(${x} ${y})`}>
+            <g key={row * 18 + col} transform={`translate(${x} ${y})`}>
               <path
-                d="M-35 0 0 -20 35 0 0 20Z"
-                fill={min < 197 ? stations[i]!.fill : (col + row) % 3 ? "#fff" : "#edf2ef"}
+                d="M-34.5 0 0 -19 34.5 0 0 19Z"
+                fill={min < 197 ? stations[i]!.fill : (col + row) % 5 ? "#fff" : "#f7f9f8"}
                 opacity={min < 197 ? 0.13 + (197 - min) / 710 : 1}
               />
             </g>
@@ -276,8 +276,8 @@ export function LaunchCity() {
   }, [scene.running, active, hover]);
   return (
     <div className="launch-city scene" ref={scene.ref} data-still={!scene.running}>
-      <svg viewBox="0 0 930 468" aria-hidden="true" onPointerLeave={() => point(null)}>
-        <rect width="930" height="468" fill="#f3f6f4" />
+      <svg viewBox="-245 -8 1175 518" aria-hidden="true" onPointerLeave={() => point(null)}>
+        <rect x="-245" width="1175" height="510" fill="#edf2ef" />
         <Floor />
         {stations.slice(1).map((s, i) => {
           const prev = stations[i]!;
@@ -352,36 +352,40 @@ export function LaunchCity() {
           );
         })}
       </svg>
-      <div className="city-nav" role="group" aria-label="Explore Strata">
-        {stations.map((s, i) => (
-          <button
-            key={i}
-            aria-pressed={i === current}
-            onClick={() => set(i)}
-            onFocus={() => set(i)}
-          >
-            {s.name}
-          </button>
-        ))}
-      </div>
-      <div className="city-caption">
-        <div className="city-note" key={current}>
-          <strong>
-            {station.date} / {station.name}
-          </strong>{" "}
-          {station.note}
+      <div className="city-card" data-preview={hover!==null}>
+        <div className="city-nav" role="group" aria-label="Explore Strata">
+          {stations.map((s, i) => (
+            <button
+              key={i}
+              title={s.name}
+              aria-pressed={i === current}
+              onClick={() => set(i)}
+              onFocus={() => set(i)}
+            >
+              {s.name}
+            </button>
+          ))}
         </div>
-        {!scene.reduced && (
-          <button type="button" onClick={() => scene.pause(!scene.paused)}>
-            {scene.paused ? "Play" : "Pause"}
-          </button>
-        )}
+        <div className="city-caption">
+          <i className="city-progress" key={active+"-"+hover} aria-hidden="true"/>
+          <div className="city-note" key={current}>
+            <strong>
+              {station.date} / {station.name}
+            </strong>{" "}
+            {station.note}
+          </div>
+          {!scene.reduced && (
+            <button type="button" onClick={() => scene.pause(!scene.paused)}>
+              {scene.paused ? "Play" : "Pause"}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-const events = [
+export const events = [
   ["Brief", "01", "Guest Checkout requested for the March 12 campaign."],
   ["Scope", "01", "Account creation is out of scope."],
   ["Tests", "01", "The existing regression ticket includes mobile Safari."],

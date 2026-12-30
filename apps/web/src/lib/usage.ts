@@ -33,3 +33,24 @@ export function limited() {
     { status: 429 },
   );
 }
+
+export async function usageStatus(user: string) {
+  const db = await getMongoDb(),
+    day = 86400000,
+    bucket = Math.floor(Date.now() / day);
+  async function read(key: string) {
+    const id = createHash("sha256")
+      .update(key + "-" + bucket)
+      .digest("hex");
+    return (
+      (await db.collection<{ _id: string; count: number }>("usage_windows").findOne({ _id: id }))
+        ?.count ?? 0
+    );
+  }
+  const limit = Number(process.env.STRATA_AI_DAILY_USER_CAP || 5);
+  return {
+    used: Math.min(limit, await read("gemini-" + user)),
+    limit,
+    atLimit: (await read("gemini-total")) >= Number(process.env.STRATA_AI_DAILY_GLOBAL_CAP || 20),
+  };
+}

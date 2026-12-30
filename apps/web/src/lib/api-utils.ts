@@ -1,3 +1,4 @@
+import { failureRun } from "./run-ledger";
 import { NextResponse } from "next/server";
 import { StrataError } from "@strata/contracts";
 
@@ -7,6 +8,8 @@ export function makeTraceId(): string {
 
 export function jsonError(err: unknown) {
   const traceId = makeTraceId();
+  const id = failureRun(err);
+  const headers = { "Cache-Control": "private, no-store", ...(id ? { "X-Strata-Run": id } : {}) };
   if (err instanceof StrataError) {
     return NextResponse.json(
       {
@@ -17,7 +20,7 @@ export function jsonError(err: unknown) {
           details: err.details,
         },
       },
-      { status: err.status, headers: { "Cache-Control": "private, no-store" } },
+      { status: err.status, headers },
     );
   }
   console.error("[strata:api]", traceId, err instanceof Error ? err.message : "unknown_error");
@@ -29,6 +32,6 @@ export function jsonError(err: unknown) {
         traceId,
       },
     },
-    { status: 500, headers: { "Cache-Control": "private, no-store" } },
+    { status: 500, headers },
   );
 }

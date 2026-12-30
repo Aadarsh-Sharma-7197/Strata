@@ -1,0 +1,15 @@
+{
+  "records": 100001,
+  "buildMs": 63175,
+  "coldMs": 267,
+  "uniqueQueries": 24,
+  "requests": 73,
+  "concurrency": 2,
+  "p50": 197.47,
+  "p95": 338.22,
+  "p99": 800.22,
+  "under1s": 73,
+  "top1": 73,
+  "precision12": 0.9954337899543377,
+  "audited": 73
+}

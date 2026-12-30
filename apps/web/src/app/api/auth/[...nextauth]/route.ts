@@ -1,3 +1,4 @@
+import { welcome } from "@/lib/mail-outbox";
 import NextAuth, { type NextAuthOptions } from "next-auth";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
@@ -75,6 +76,7 @@ const handler = NextAuth({
           lastLoginAt: now,
         });
         person = await users.findOne({ id });
+        await welcome(id);
       }
       if (!person) return false;
       const session = await createSession(person.id);

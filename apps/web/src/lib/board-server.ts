@@ -1,3 +1,7 @@
+import { online } from "./presence";
+import { activeRun } from "./run-ledger";
+import { channelScope } from "./realtime";
+import { teamMail } from "./mail-outbox";
 import { commit, root, restore } from "./revisions";
 import { records } from "./retrieval";
 import { syncRecords } from "./record-index";
@@ -13,25 +17,34 @@ export async function access(workspaceId: string, userId: string) {
     .collection("workspace_members")
     .find({ workspaceId, status: "active" })
     .toArray();
-  const users = await db
-    .collection("users")
-    .find({ id: { $in: links.map((x) => x.userId) } }, { projection: { id: 1, name: 1 } })
-    .toArray();
+  const [present, users] = await Promise.all([
+    online(
+      workspaceId,
+      links.map((l) => l.userId),
+    ),
+    db
+      .collection("users")
+      .find({ id: { $in: links.map((x) => x.userId) } }, { projection: { id: 1, name: 1 } })
+      .toArray(),
+  ]);
   const members: Member[] = users.map((u) => ({
     id: u.id,
     name: u.name,
-    active: links.some(
-      (l) =>
-        l.userId === u.id &&
-        l.lastSeen instanceof Date &&
-        Date.now() - l.lastSeen.getTime() < 70000,
-    ),
+    active:
+      present?.has(u.id) ||
+      links.some(
+        (l) =>
+          l.userId === u.id &&
+          l.lastSeen instanceof Date &&
+          Date.now() - l.lastSeen.getTime() < 70000,
+      ),
     role: links.find((l) => l.userId === u.id)!.role,
   }));
   return { workspace, members };
 }
 // Revisioned workspace. Compare and swap the version so dates + history commit together on standalone Mongo too.
 export async function readData(workspaceId: string, userId: string) {
+  await assertWorkspaceMember(workspaceId, userId);
   const db = await getMongoDb();
   const coll = db.collection<{ _id: string; data: Data }>("team_boards");
   const saved = await root(db, workspaceId);
@@ -93,6 +106,8 @@ export async function writeData(
     let created;
     try {
       created = apply(data, action, actor, members);
+      const runId = activeRun(workspaceId);
+      if (runId && action.kind !== "seen" && data.history[0]) data.history[0].id = runId;
     } catch (error) {
       throw new StrataError({
         status: 422,
@@ -103,17 +118,28 @@ export async function writeData(
             : "Check the fields and dates, then try again.",
       });
     }
+    const current = await assertWorkspaceMember(workspaceId, userId);
+    if (current.role !== actor.role) break;
     if (await commit(db, workspaceId, prior, data)) {
       try {
         await syncRecords(db, workspaceId, data, previous);
       } catch {
-        console.warn("Workspace search index needs reconciliation");
+        await db
+          .collection("index_repairs")
+          .updateOne(
+            { workspace: workspaceId },
+            { $max: { version: data.version } },
+            { upsert: true },
+          )
+          .catch(() => console.warn("Workspace search index needs reconciliation"));
       }
       if (process.env.ABLY_API_KEY && process.env.STRATA_PUSH === "true") {
         try {
           await fetch(
             "https://rest.ably.io/channels/" +
-              encodeURIComponent("team:" + workspaceId) +
+              encodeURIComponent(
+                "team:" + channelScope(workspaceId, (await access(workspaceId, userId)).members),
+              ) +
               "/messages?clientType=server",
             {
               method: "POST",
@@ -128,6 +154,15 @@ export async function writeData(
         } catch {
           /* Polling recovers missed updates. */
         }
+      }
+      const riskId =
+        action.kind === "review" ? action.id : action.kind === "message" ? created : null;
+      if (riskId) {
+        const risk = data.risks.find((r) => r.id === riskId);
+        if (risk)
+          await teamMail(workspaceId, data, { risk }).catch(() =>
+            console.warn("Approval notification unavailable"),
+          );
       }
       return { data, created, members };
     }

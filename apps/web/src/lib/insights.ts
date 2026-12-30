@@ -1,3 +1,4 @@
+import { privateSource } from "./imports";
 import { addWorkingDays } from "@strata/domain";
 import { schedule, calendar, type Data, type Task } from "./team";
 export function simulate(tasks: Task[], id: string, days: number) {
@@ -55,11 +56,7 @@ export function digest(d: Data, now: number) {
     pending.length + " awaiting review",
     collisions.length + " deadline clusters",
   ];
-  const privateIds = new Set(
-    d.notes
-      .filter((n) => n.ref?.startsWith("gmail:") || n.ref?.startsWith("calendar:"))
-      .map((n) => n.id),
-  );
+  const privateIds = new Set(d.notes.filter((n) => privateSource(n.ref)).map((n) => n.id));
   const sources = [
     ...pending.map((x) => ({ id: x.id, text: "Pending: " + x.body })),
     ...blocked.map((t) => ({ id: t.id, text: "Blocked: " + t.title })),

@@ -181,6 +181,9 @@ export function Features({ children }: { children: React.ReactNode }) {
             </a>
           ))}
         </div>
+        <a href="#story" className="inline-block mt-4 text-sm underline underline-offset-4">
+          Explore interactive demo ↓
+        </a>
       </section>
       <section id="story">
         <small>02 / See Strata in action</small>
@@ -218,7 +221,7 @@ export function Features({ children }: { children: React.ReactNode }) {
               />
               <span>View full size ↗</span>
             </a>
-            <Link className="underline underline-offset-4" href="/demo">
+            <Link className="inline-flex min-h-[44px] items-center underline underline-offset-4" href="/demo">
               Explore the launch forecast ↗
             </Link>
           </div>

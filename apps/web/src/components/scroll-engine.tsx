@@ -13,10 +13,27 @@ export function ScrollEngine() {
     const targets = document.querySelectorAll<HTMLElement>(
       "main > section, main > div > section, [data-reveal]",
     );
+    // Animate without writing class or style attributes into a hydrating subtree.
+    const reveals = new Map<Element, Animation>();
+    const clearReveals = () => {
+      reveals.forEach((animation) => animation.cancel());
+      reveals.clear();
+    };
+    const onFocus = (event: FocusEvent) => {
+      if (!(event.target instanceof Element) || !event.target.matches(":focus-visible")) return;
+      for (const [element, animation] of reveals) {
+        if (element.contains(event.target)) {
+          animation.cancel();
+          reveals.delete(element);
+          observer?.unobserve(element);
+        }
+      }
+    };
+    document.addEventListener("focusin", onFocus);
     const setup = () => {
       scroll?.destroy();
       observer?.disconnect();
-      targets.forEach((el) => el.classList.remove("await-entry"));
+      clearReveals();
       if (preference.matches) return;
       scroll = new Lenis({
         autoRaf: true,
@@ -32,15 +49,38 @@ export function ScrollEngine() {
         (entries) => {
           entries.forEach((entry) => {
             if (!entry.isIntersecting) return;
-            entry.target.classList.remove("await-entry");
-            observer?.unobserve(entry.target);
+            const element = entry.target;
+            const waiting = reveals.get(element);
+            if (!waiting) return;
+            waiting.cancel();
+            // Keep controls stationary after a jump to already-visible content.
+            const atEdge = entry.boundingClientRect.top >= innerHeight - 48;
+            const animation = element.animate(
+              [
+                { opacity: 0.12, translate: atEdge ? "0 24px" : "0 0" },
+                { opacity: 1, translate: "0 0" },
+              ],
+              { duration: atEdge ? 700 : 350, easing },
+            );
+            reveals.set(element, animation);
+            animation.onfinish = () => reveals.delete(element);
+            observer?.unobserve(element);
           });
         },
         { rootMargin: "0px 0px 40px" },
       );
+      const easing =
+        getComputedStyle(document.documentElement).getPropertyValue("--ease-panel").trim() ||
+        "ease-out";
       targets.forEach((el) => {
         if (el.getBoundingClientRect().top < innerHeight) return;
-        el.classList.add("await-entry");
+        if (el.matches(":focus-within") || !el.animate) return;
+        const waiting = el.animate([{ opacity: 0.12 }, { opacity: 0.12 }], {
+          duration: 1,
+          fill: "both",
+        });
+        waiting.pause();
+        reveals.set(el, waiting);
         observer?.observe(el);
       });
     };
@@ -49,7 +89,8 @@ export function ScrollEngine() {
     return () => {
       scroll?.destroy();
       observer?.disconnect();
-      targets.forEach((el) => el.classList.remove("await-entry"));
+      clearReveals();
+      document.removeEventListener("focusin", onFocus);
       preference.removeEventListener("change", setup);
     };
   }, [pathname]);

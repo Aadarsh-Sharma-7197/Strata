@@ -1,4 +1,7 @@
-import { subscribeToken } from "@/lib/realtime";
+import { heartbeat, redisConfigured } from "@/lib/presence";
+import { audioType, maxAudio, transcribe } from "@/lib/meeting-audio";
+import { tracked } from "@/lib/run-ledger";
+import { channelScope, subscribeToken } from "@/lib/realtime";
 import { readPart, root, transport } from "@/lib/revisions";
 import { getMongoDb } from "@strata/db";
 import { aiBudget, limited } from "@/lib/usage";
@@ -25,8 +28,12 @@ export async function GET(req: Request, c: Context) {
     const { workspaceId } = await c.params;
     const { members } = await access(workspaceId, user.id);
     if (new URL(req.url).searchParams.has("token") && pushReady()) {
-      const token = await subscribeToken(process.env.ABLY_API_KEY!, user.id, workspaceId);
-      return Response.json({ token });
+      const channel = channelScope(workspaceId, members);
+      const token = await subscribeToken(process.env.ABLY_API_KEY!, user.id, channel);
+      return Response.json(
+        { token, channel },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     }
     const params = new URL(req.url).searchParams;
     const rev = params.get("revision");
@@ -75,76 +82,155 @@ export async function POST(req: Request, c: Context) {
     const user = await getAuthenticatedUser();
     if (!user) return Response.json({ error: { message: "Sign in again." } }, { status: 401 });
     const { workspaceId } = await c.params;
-    const payload = await req.json();
+    if (req.headers.get("content-type") === "application/octet-stream") {
+      await access(workspaceId, user.id);
+      const consent = req.headers.get("x-strata-audio-consent") === "granted";
+      return await tracked(
+        workspaceId,
+        user.id,
+        "Meeting transcription",
+        async () => {
+          if (!aiReady() || !consent) return Response.json({}, { status: 403 });
+          const size = Number(req.headers.get("content-length"));
+          if (!size || size > maxAudio) return Response.json({}, { status: 413 });
+          const bytes = Buffer.from(await req.arrayBuffer());
+          const mime = audioType(bytes);
+          if (!mime || bytes.length !== size) return Response.json({}, { status: 415 });
+          if (!(await aiBudget(user.id))) return limited();
+          try {
+            return Response.json(
+              { text: await transcribe(bytes, mime) },
+              { headers: { "Cache-Control": "no-store" } },
+            );
+          } catch {
+            return Response.json({}, { status: 503 });
+          }
+        },
+        { consent },
+      );
+    }
+    const payload = await req.json().catch(() => null);
+    if (!payload || typeof payload !== "object") return Response.json({}, { status: 400 });
     if (payload.kind === "heartbeat") {
       const db = await getMongoDb();
+      const filter = { workspaceId, userId: user.id, status: "active" };
+      if (redisConfigured()) {
+        const member = await db.collection("workspace_members").findOne(filter, { projection: { _id: 1 } });
+        if (!member) return new Response(null, { status: 404 });
+        if (await heartbeat(workspaceId, user.id)) return new Response(null, { status: 204 });
+      }
       const link = await db
         .collection("workspace_members")
         .updateOne(
-          { workspaceId, userId: user.id, status: "active" },
+          filter,
           { $set: { lastSeen: new Date() } },
         );
       return new Response(null, { status: link.matchedCount ? 204 : 404 });
     }
-    if (payload.kind === "question") {
+    if (payload.kind === "question" || payload.kind === "draft") {
       await access(workspaceId, user.id);
-      const q = z.string().trim().min(3).max(500).safeParse(payload.question);
-      if (!q.success || !aiReady() || payload.consent !== true)
-        return Response.json({}, { status: 400 });
-      if (!(await aiBudget(user.id))) return limited();
-      return Response.json(await answer(await readData(workspaceId, user.id), q.data, user.id));
-    }
-    if (payload.kind === "draft") {
-      await access(workspaceId, user.id);
-      const brief = z.string().trim().min(5).max(6000).safeParse(payload.brief);
-      if (!brief.success || !aiReady() || payload.consent !== true)
-        return Response.json(
-          { error: { message: "Enable Gemini and confirm a brief of 5 to 6,000 characters." } },
-          { status: 400 },
-        );
-      if (!(await aiBudget(user.id))) return limited();
-      const draft = await generatePlanDraft({
-        userId: user.id,
-        briefText: brief.data,
-        runId: crypto.randomUUID(),
-        sourceRevision: 1,
-        existingTasks: [],
-      });
-      if (draft.mode !== "gemini_free" || !draft.tasks.length)
-        return Response.json(
-          {
-            error: {
-              message:
-                "The model didn’t return a usable plan. Try a shorter brief or use the editable template.",
-            },
-          },
-          { status: 503 },
-        );
-      return Response.json({
-        plan: draft.tasks.map((t) => ({
-          title: t.title,
-          due: t.targetFinish || "",
-          after: t.predecessorTempKeys.map((k) =>
-            draft.tasks.findIndex((other) => other.tempKey === k),
-          ),
-        })),
-      });
+      return await tracked(
+        workspaceId,
+        user.id,
+        payload.kind === "question" ? "Assistant answer" : "Plan draft",
+        async (runId) => {
+          if (payload.kind === "question") {
+            const q = z.string().trim().min(3).max(500).safeParse(payload.question);
+            if (!q.success || !aiReady() || payload.consent !== true)
+              return Response.json({}, { status: 400 });
+            if (!(await aiBudget(user.id))) return limited();
+            return Response.json(
+              await answer(await readData(workspaceId, user.id), q.data, user.id),
+            );
+          }
+          if (payload.kind === "draft") {
+            await access(workspaceId, user.id);
+            const brief = z.string().trim().min(5).max(6000).safeParse(payload.brief);
+            if (!brief.success || !aiReady() || payload.consent !== true)
+              return Response.json(
+                {
+                  error: { message: "Enable Gemini and confirm a brief of 5 to 6,000 characters." },
+                },
+                { status: 400 },
+              );
+            if (!(await aiBudget(user.id))) return limited();
+            const draft = await generatePlanDraft({
+              userId: user.id,
+              briefText: brief.data,
+              runId,
+              sourceRevision: 1,
+              existingTasks: [],
+            });
+            if (draft.mode !== "gemini_free" || !draft.tasks.length)
+              return Response.json(
+                {
+                  error: {
+                    message:
+                      "The model didn’t return a usable plan. Try a shorter brief or use the editable template.",
+                  },
+                },
+                { status: 503 },
+              );
+            return Response.json({
+              plan: draft.tasks.map((t) => ({
+                title: t.title,
+                due: t.targetFinish || "",
+                after: t.predecessorTempKeys.map((k) =>
+                  draft.tasks.findIndex((other) => other.tempKey === k),
+                ),
+              })),
+            });
+          }
+        },
+        { consent: payload.consent === true },
+      );
     }
     const parsed = z
       .object({ action: command, version: z.number().int().nonnegative() })
       .safeParse(payload);
-    if (!parsed.success)
-      return Response.json(
-        { error: { message: "Check name, dates and required fields." } },
-        { status: 422 },
+    if (!parsed.success) {
+      await access(workspaceId, user.id);
+      return await tracked(workspaceId, user.id, "Invalid board command", async () =>
+        Response.json(
+          { error: { message: "Check name, dates and required fields." } },
+          { status: 422 },
+        ),
       );
-    const { data, ...rest } = await writeData(
+    }
+    const { action, version } = parsed.data;
+    const save = () => writeData(workspaceId, user.id, parsed.data.action, parsed.data.version);
+    await access(workspaceId, user.id);
+    const operations = {
+      review: "Review schedule",
+      message: "Message and delay check",
+      note: "Save note and actions",
+      project: "Save project plan",
+      task: "Save task",
+      repo: "Change repository sync",
+      import: "Import records",
+      editProject: "Edit project",
+      seen: "Read updates",
+    };
+    const respond = async () => {
+      const { data, ...rest } = await save();
+      return Response.json({
+        ...rest,
+        ...(await transport(await getMongoDb(), workspaceId, data)),
+      });
+    };
+    if (action.kind === "seen") return await respond();
+    return await tracked(
       workspaceId,
       user.id,
-      parsed.data.action,
-      parsed.data.version,
+      action.kind === "review" ? action.choice + " schedule" : operations[action.kind],
+      respond,
+      {
+        version,
+        ...(action.kind === "review" && z.string().uuid().safeParse(action.id).success
+          ? { target: action.id }
+          : {}),
+      },
     );
-    return Response.json({ ...rest, ...(await transport(await getMongoDb(), workspaceId, data)) });
   } catch (e) {
     return jsonError(e);
   }

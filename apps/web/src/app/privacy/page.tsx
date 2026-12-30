@@ -28,8 +28,8 @@ export default function PrivacyPage() {
                 demo.
               </li>
               <li>
-                Optional services include Google and GitHub sign-in, Resend for account email and
-                Ably for update notifications.
+                Optional services include Google and GitHub sign-in, Gmail SMTP or Resend for
+                account email and Ably for update notifications.
               </li>
               <li>
                 When enabled, Gemini receives the project brief you submit or a question with up to
@@ -70,6 +70,21 @@ export default function PrivacyPage() {
             </p>
           </section>
         </div>
+        <section className="my-8 space-y-3">
+          <h2>Connected services and retention</h2>
+          <p>
+            Ably and Upstash handle updates and presence. Inngest schedules reports and delivery.
+            Imported Gmail, Calendar and GitHub items are shared when you save them to a workspace.
+            Disconnect access in your provider settings. Existing imports remain in the workspace.
+          </p>
+          <p>
+            Workspace owners can export board data in Settings. Account deletion removes sign-in,
+            profile and membership records. Shared work, operation history and archived personal
+            workspaces remain stored. Delivery queues expire separately. Shared workspace ownership
+            must be resolved first.
+          </p>
+          <a href="/terms">Usage terms</a>
+        </section>
         <section className="privacy-guide" data-reveal>
           <span className="strata-label-pill">Data decisions</span>
           <h2>Before you paste a brief</h2>

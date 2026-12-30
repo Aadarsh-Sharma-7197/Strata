@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { commits, events, mail, localFile, type Imported } from "@/lib/imports";
+import { privateCommits, commits, events, mail, localFile, type Imported } from "@/lib/imports";
 import type { Save } from "./work-forms";
 import type { Note } from "@/lib/team";
 type Identity = {
@@ -148,6 +148,34 @@ export function Connections({
           </label>
           <button>Preview commits</button>
         </form>
+        <details>
+          <summary>Private GitHub repository</summary>
+          <p>
+            Export up to 20 commits with your signed-in GitHub CLI. Paste only the JSON response.
+            Strata previews it locally and excludes these records from AI search.
+          </p>
+          <code>gh api 'repos/OWNER/REPO/commits?per_page=12'</code>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              void run(async () =>
+                privateCommits(String(form.get("source")).trim(), String(form.get("commits"))),
+              );
+              e.currentTarget.reset();
+            }}
+          >
+            <label>
+              Private repository
+              <input required name="source" placeholder="owner/repository" />
+            </label>
+            <label>
+              Commit export
+              <textarea name="commits" maxLength={750000} required rows={4} />
+            </label>
+            <button>Preview private commits</button>
+          </form>
+        </details>
         {owner && (
           <details>
             <summary>Automatic GitHub import</summary>

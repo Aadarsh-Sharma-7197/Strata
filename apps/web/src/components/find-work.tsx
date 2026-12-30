@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { rank, duplicates, records, type RecordText } from "@/lib/retrieval";
 import type { Data, Task } from "@/lib/team";
 export function Similar({ tasks, open }: { tasks: Task[]; open: (t: Task) => void }) {
@@ -37,28 +37,53 @@ export function FindWork({
   q,
   source,
   owner,
+  members,
 }: {
   d: Data;
   url: string;
   q: string;
   source: (id: string) => void;
   owner: boolean;
+  members: { id: string; name: string }[];
 }) {
   const [extra, set] = useState<RecordText[]>([]),
     [vectors, enable] = useState(false),
     [message, show] = useState(""),
     [busy, wait] = useState(false);
-  const list = records(d),
-    byId = new Map(list.map((x) => [x.id, x]));
+  const [project, pick] = useState(""),
+    [kind, filter] = useState(""),
+    [ownerId, assign] = useState("");
+  const allowed = useMemo(() => {
+    const ids = new Set<string>();
+    for (const [type, items] of [
+      ["Project", d.projects],
+      ["Task", d.tasks],
+      ["Message", d.messages],
+      ["Note", d.notes],
+      ["Risk", d.risks],
+    ] as const)
+      for (const item of items)
+        if (
+          (!project || ("project" in item ? item.project : item.id) === project) &&
+          (!kind || ("type" in item ? item.type : type) === kind) &&
+          (!ownerId || ("owner" in item && item.owner === ownerId))
+        )
+          ids.add(item.id);
+    return ids;
+  }, [d, project, kind, ownerId]);
+  const list = useMemo(() => records(d).filter((t) => allowed.has(t.id)), [d, allowed]),
+    byId = useMemo(() => new Map(list.map((x) => [x.id, x])), [list]),
+    ranked = useMemo(() => rank(list, q), [list, q]),
+    request = useRef(0);
   const results = [
     ...new Map(
-      [
-        ...extra.map((e) => byId.get(e.id)).filter((r): r is RecordText => !!r),
-        ...rank(list, q),
-      ].map((r) => [r.id, r]),
+      [...extra.map((e) => byId.get(e.id)).filter((r): r is RecordText => !!r), ...ranked].map(
+        (r) => [r.id, r],
+      ),
     ).values(),
   ];
   async function find(op: string, signal?: AbortSignal) {
+    const current = ++request.current;
     try {
       const r = await fetch(url.replace(/board$/, "search"), {
         method: "POST",
@@ -67,30 +92,83 @@ export function FindWork({
         body: JSON.stringify({ op, q, consent: op === "vector" || op === "index" }),
       });
       const data = await r.json();
-      if (signal?.aborted) return;
+      if (signal?.aborted || current !== request.current) return;
       if (!r.ok)
         throw Error(data.message || "Advanced search unavailable. Local results still work.");
       if (op === "lookup") enable(data.vectors);
       if (data.results) set(data.results);
       show(
-        data.message || (op === "vector" ? "Vector matches first, followed by local results." : ""),
+        data.message ||
+          (op === "semantic"
+            ? "Semantic matches from " +
+              data.indexed +
+              " indexed records, followed by text matches."
+            : "") ||
+          (op === "vector" ? "Vector matches first, followed by local results." : ""),
       );
     } catch (e) {
-      if (!signal?.aborted) show((e as Error).message);
+      if (!signal?.aborted && current === request.current) show((e as Error).message);
     }
   }
   useEffect(() => {
     const controller = new AbortController();
-    const timer = setTimeout(() => find("lookup", controller.signal), 250);
+    const start = request.current;
+    set([]);
+    show("");
+    const timer = setTimeout(() => {
+      if (request.current === start) void find("lookup", controller.signal);
+    }, 250);
     return () => {
+      request.current++;
       controller.abort();
       clearTimeout(timer);
     };
   }, [url, q]);
   return (
     <>
+      <button
+        disabled={busy || !q.trim()}
+        onClick={async () => {
+          wait(true);
+          await find("semantic");
+          wait(false);
+        }}
+      >
+        Search by meaning
+      </button>
       <details>
         <summary>Search options</summary>
+        <label>
+          Project filter
+          <select value={project} onChange={(e) => pick(e.target.value)}>
+            <option value="">All projects</option>
+            {d.projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Record type
+          <select value={kind} onChange={(e) => filter(e.target.value)}>
+            <option value="">All types</option>
+            {["Task", "Project", "Meetings", "Documents", "Message", "Risk"].map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Task owner
+          <select value={ownerId} onChange={(e) => assign(e.target.value)}>
+            <option value="">Any owner</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <p>Local matching includes related words like “login” and “authentication”.</p>
         {owner && (
           <button
@@ -101,7 +179,7 @@ export function FindWork({
               wait(false);
             }}
           >
-            Rebuild text index
+            Rebuild search index
           </button>
         )}
         {vectors && (

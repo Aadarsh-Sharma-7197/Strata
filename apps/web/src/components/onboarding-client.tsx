@@ -53,7 +53,7 @@ export function OnboardingClient({
 
   // Step 3: Invites
   const [inviteEmail, setInviteEmail] = useState("");
-  const [invites, setInvites] = useState<{ email: string; url: string }[]>([]);
+  const [invites, setInvites] = useState<{ email: string; url: string; status: string }[]>([]);
 
   // Step 4: Project
   const [projName, setProjName] = useState("");
@@ -119,20 +119,32 @@ export function OnboardingClient({
     }
   };
 
-  const createInvite = async (e: React.FormEvent) => {
+  const createInvite = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!workspace || !inviteEmail.trim()) return;
     setBusy(true);
     setError(null);
     try {
+      const sendEmail = new FormData(e.currentTarget).has("sendEmail");
       const res = await fetch("/api/onboarding/invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId: workspace.id, email: inviteEmail.trim() }),
+        body: JSON.stringify({ workspaceId: workspace.id, email: inviteEmail.trim(), sendEmail }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message ?? "Could not create invite.");
-      setInvites((prev) => [...prev, { email: inviteEmail.trim(), url: data.inviteUrl }]);
+      setInvites((prev) => [
+        ...prev,
+        {
+          email: inviteEmail.trim(),
+          url: data.inviteUrl,
+          status: data.emailed
+            ? "Invitation sent"
+            : sendEmail
+              ? "Email not confirmed. Share the link privately."
+              : "Private link ready",
+        },
+      ]);
       setInviteEmail("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create invitation.");
@@ -175,7 +187,7 @@ export function OnboardingClient({
     },
     3: {
       heading: "Bring your team together.",
-      sub: "Create a private link and send it to the invited teammate yourself. You can do this later.",
+      sub: "Create a private link or email an invitation. You can also do this later.",
     },
     4: {
       heading: "What are you working on?",
@@ -278,7 +290,10 @@ export function OnboardingClient({
 
       {step === 3 ? (
         <div className="space-y-4">
-          <form onSubmit={createInvite} className="flex gap-2">
+          <form onSubmit={createInvite} className="flex flex-wrap gap-2">
+            <label className="order-last w-full text-sm">
+              <input type="checkbox" name="sendEmail" /> Email invitation
+            </label>
             <input
               type="email"
               value={inviteEmail}
@@ -296,6 +311,7 @@ export function OnboardingClient({
               {invites.map((inv) => (
                 <div key={inv.url} className="flex flex-col gap-1 text-[12px]">
                   <span className="font-medium text-ink">{inv.email}</span>
+                  <span role="status">{inv.status}</span>
                   <input
                     aria-label="Invitation link"
                     readOnly

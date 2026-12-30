@@ -115,3 +115,20 @@ export function localFile(text: string): Imported[] {
     }),
   ];
 }
+
+export const privateSource = (ref?: string) =>
+  !!ref && /^(gmail|calendar|github-private):/.test(ref);
+export function privateCommits(repo: string, raw: string) {
+  if (!/^[\w-]+\/[\w.-]+$/.test(repo) || /\/\.{1,2}$/.test(repo) || raw.length > 750000)
+    throw Error("Enter the repository and a JSON export up to 750,000 characters.");
+  try {
+    const rows = JSON.parse(raw);
+    if (!Array.isArray(rows) || rows.length > 20) throw Error();
+    return commits(repo, rows).map((r) => ({
+      ...r,
+      ref: r.ref.replace(/^github:/, "github-private:"),
+    }));
+  } catch {
+    throw Error("Use the JSON array from the GitHub commits API with up to 20 commits.");
+  }
+}

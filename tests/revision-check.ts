@@ -1,4 +1,4 @@
-import { MongoClient } from "mongodb";
+import { BSON, MongoClient } from "mongodb";
 import { commit, root, restore, readPart } from "../apps/web/src/lib/revisions";
 import { empty } from "../apps/web/src/lib/team";
 import { randomUUID } from "node:crypto";
@@ -34,13 +34,32 @@ async function run() {
       Array.from({ length: pointer.count }, (_, i) => readPart(db, "w", pointer.revision, i)),
     );
     assert.equal(Buffer.concat(pages).toString(), JSON.stringify(d));
+    // Restore the serialized pointer and immutable pages into a distinct empty database.
+    const recovery = client.db("restore_" + randomUUID().replaceAll("-", ""));
+    try {
+      for (const collection of ["team_boards", "board_pages"]) {
+        for await (const doc of db
+          .collection(collection)
+          .find(
+            collection === "team_boards" ? {} : { workspace: "w", revision: pointer.revision },
+          )) {
+          await recovery.collection(collection).insertOne(BSON.deserialize(BSON.serialize(doc)));
+        }
+      }
+      const recovered = await root(recovery, "w");
+      assert(recovered);
+      assert.deepEqual(await restore(recovery, "w", recovered), d);
+      assert.equal(await root(recovery, "other"), undefined);
+    } finally {
+      await recovery.dropDatabase();
+    }
     await assert.rejects(readPart(db, "other", pointer.revision, 0));
     await db
       .collection("board_pages")
       .deleteOne({ workspace: "w", revision: pointer.revision, part: 1 });
     await assert.rejects(restore(db, "w", pointer));
     console.log(
-      "PASS · competing writes, multi-page read, Unicode, workspace isolation, incomplete snapshot",
+      "PASS · clean database restore, competing writes, multi-page read, Unicode, workspace isolation, incomplete snapshot",
       pointer.count,
       Buffer.byteLength(JSON.stringify(d)),
     );

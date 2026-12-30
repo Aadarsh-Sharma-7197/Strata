@@ -1,3 +1,5 @@
+import { privateCommits, privateSource } from "../../apps/web/src/lib/imports";
+import { sources } from "../../apps/web/src/lib/answers";
 import { it, expect } from "vitest";
 import { empty, apply } from "../../apps/web/src/lib/team";
 import { commits, events, localFile, mail } from "../../apps/web/src/lib/imports";
@@ -31,4 +33,18 @@ it("parses calendar dates, limits mail to text, rejects malformed input", () => 
   ).toBe("2027-03-11");
   expect(localFile("Subject: Hello\nMessage-ID: a\n\nHi")[0]?.body).toBe("Hi");
   expect(() => localFile("<html>")).toThrow();
+});
+
+it("keeps private commit imports out of model context", () => {
+  const actor = { id: "1", name: "Lin", role: "owner" },
+    data = empty(),
+    project = apply(data, { kind: "project", title: "Team" }, actor, [actor]);
+  const items = privateCommits(
+    "team/site",
+    JSON.stringify([{ sha: "b".repeat(40), commit: { message: "sensitive", author: null } }]),
+  );
+  expect(privateSource(items[0]?.ref)).toBe(true);
+  apply(data, { kind: "import", items, project }, actor, [actor]);
+  expect(sources(data, "sensitive")).toEqual([]);
+  expect(() => privateCommits("team/site", "not JSON")).toThrow();
 });

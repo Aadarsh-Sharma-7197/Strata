@@ -801,3 +801,6 @@
     display: none;
   }
 }
+
+.desk button.chart-row{display:grid;position:sticky;left:0;width:162px;height:56px;justify-content:stretch;grid-template-columns:minmax(0,1fr);gap:1px;border-color:var(--rule)}.chart-row b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.desk .board button[draggable=true]{cursor:grab}.desk .board section:has(button:active){outline:1px solid #3765e4}
+.desk .outlook{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}.desk .outlook button{align-items:start;flex-direction:column;padding:18px;border-color:var(--rule);border-top:3px solid #3462eb;overflow-wrap:anywhere}.outlook b{font-size:19px}.outlook span{font-size:13px}.desk .recovery article{border-left:3px solid #3462eb;padding:14px;background:var(--pale);margin-block:10px}.recovery article button{margin-top:12px;display:block}

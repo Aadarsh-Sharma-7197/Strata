@@ -1,3 +1,4 @@
+import { welcome } from "@/lib/mail-outbox";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { consumeAuthToken, markEmailVerified } from "@strata/db";
@@ -20,6 +21,7 @@ export async function POST(req: Request) {
     }
     const userId = await consumeAuthToken(parsed.data.token, "verify_email");
     await markEmailVerified(userId);
+    await welcome(userId);
     return NextResponse.json({ ok: true, message: "Email address verified." });
   } catch (err) {
     return jsonError(err);

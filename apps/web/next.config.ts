@@ -23,6 +23,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   outputFileTracingRoot: path.resolve(process.cwd(), "../.."),
+  outputFileTracingIncludes: { "/api/workspaces/*/search": ["./.semantic/**/*"] },
   poweredByHeader: false,
   webpack(config, { isServer }) {
     // Keep the SDK's browser-ready ES modules intact. SWC lowering the
@@ -44,7 +45,7 @@ const nextConfig: NextConfig = {
             r.loader?.includes("next-swc-loader") ||
             (Array.isArray(r.use) && r.use.some((x) => x?.loader?.includes("next-swc-loader")))
           )
-            r.exclude = [...(r.exclude ? [r.exclude] : []), /node_modules[\\/]ably[\\/]build/];
+            r.exclude = [...(r.exclude ? [r.exclude] : []), /node_modules[\\/]@ably[\\/]pubsub-(device|core)[\\/]dist/];
         }
       };
       skip(config.module.rules);

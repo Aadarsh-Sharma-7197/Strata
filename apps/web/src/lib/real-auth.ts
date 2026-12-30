@@ -19,8 +19,10 @@ export function setSessionCookieOptions(expiresAt: Date) {
     httpOnly: true,
     sameSite: "lax" as const,
     secure:
-      process.env.NODE_ENV === "production" &&
-      !process.env.NEXT_PUBLIC_APP_URL?.includes("localhost"),
+      !!process.env.VERCEL ||
+      process.env.STRATA_ENV_MODE === "private_dev" ||
+      (process.env.NODE_ENV === "production" &&
+        !/^http:\/\/localhost(?::\d+)?$/.test(process.env.NEXT_PUBLIC_APP_URL || "")),
     path: "/",
     expires: expiresAt,
   };

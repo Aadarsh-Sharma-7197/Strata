@@ -4,6 +4,11 @@ import path from "node:path";
 export default defineConfig({
   resolve: {
     alias: {
+      "inngest/next": require.resolve("inngest/next", {
+        paths: [path.resolve(__dirname, "apps/web")],
+      }),
+      inngest: require.resolve("inngest", { paths: [path.resolve(__dirname, "apps/web")] }),
+      "@": path.resolve(__dirname, "apps/web/src"),
       "@strata/contracts": path.resolve(__dirname, "packages/contracts/src/index.ts"),
       "@strata/domain": path.resolve(__dirname, "packages/domain/src/index.ts"),
       "@strata/authz": path.resolve(__dirname, "packages/authz/src/index.ts"),
@@ -17,11 +22,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    include: [
-      "packages/**/*.test.{ts,tsx}",
-      "apps/**/*.test.{ts,tsx}",
-      "tests/**/*.test.{ts,tsx}",
-    ],
+    include: ["packages/**/*.test.{ts,tsx}", "apps/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
     exclude: ["node_modules", ".next", "tests/e2e/**"],
   },
 });

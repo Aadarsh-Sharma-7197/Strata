@@ -16,6 +16,7 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
   const db = await getMongoDb();
   const query = {
     tokenHash: hashToken(token),
+    revoked: { $exists: false },
     $or: [{ acceptedAt: null }, ...(user ? [{ acceptedBy: user.id, completedAt: null }] : [])],
     expiresAt: { $gt: new Date() },
   };
@@ -32,6 +33,7 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
       .findOneAndUpdate(
         {
           tokenHash: hashToken(token),
+          revoked: { $exists: false },
           email: normalizeEmail(me.email),
           $or: [{ acceptedAt: null }, { acceptedBy: me.id, completedAt: null }],
           expiresAt: { $gt: new Date() },
@@ -58,7 +60,10 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
     );
     await store
       .collection("workspace_invitations")
-      .updateOne({ id: inv.id }, { $set: { completedAt: new Date() } });
+      .updateOne(
+        { id: inv.id, workspaceId: inv.workspaceId, acceptedBy: me.id },
+        { $set: { completedAt: new Date() } },
+      );
     await updateUserProfile(me.id, { onboardingStep: 6 });
     await store
       .collection("users")

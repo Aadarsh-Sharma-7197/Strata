@@ -1,11 +1,12 @@
 import { imported } from "./imports";
 import { z } from "zod";
-import { addWorkingDays, nextWorkingDay } from "@strata/domain";
+import { addWorkingDays } from "@strata/domain";
 export const date = z.string().date();
 const title = z.string().trim().min(1).max(200),
   body = z.string().trim().max(25000),
   id = z.string().min(1).max(120);
 const fields = z.object({
+  duration: z.coerce.number().int().min(1).max(365).optional(),
   title,
   body: body.default(""),
   due: date.or(z.literal("")).default(""),
@@ -15,6 +16,12 @@ const fields = z.object({
   parent: z.string().max(120).default(""),
   after: z.array(id).max(50).default([]),
 });
+export const recoverySchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("parallel"), task: id }),
+  z.object({ mode: z.literal("defer"), task: id }),
+  z.object({ mode: z.literal("delegate"), task: id, owner: id }),
+]);
+export type Strategy = z.infer<typeof recoverySchema>;
 export const command = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("project"),
@@ -62,6 +69,7 @@ export const command = z.discriminatedUnion("kind", [
     kind: z.literal("review"),
     id,
     choice: z.enum(["Approve", "Reject", "Revise"]),
+    strategy: recoverySchema.optional(),
     until: date.optional(),
   }),
   z.object({
@@ -95,6 +103,11 @@ export type Risk = {
   state: "Pending" | "Approved" | "Rejected" | "Outdated";
   changes: Change[];
   reviewer?: string;
+  recovery?: {
+    option: Strategy;
+    reason: string;
+    previous: { owner: string; due: string; after: string[] };
+  };
   decisions?: {
     actor: string;
     at: string;
@@ -164,7 +177,7 @@ export function schedule(tasks: Task[], root: string, until: string) {
       if (!prev || prev.project !== t.project) throw new Error("Select tasks in this project.");
       const next = visit(prev);
       if (next && t.status !== "Done") {
-        const limit = nextWorkingDay(next, calendar);
+        const limit = addWorkingDays(next, t.duration ?? 1, calendar);
         if (!due || due < limit) {
           due = limit;
           moving = true;
@@ -182,8 +195,8 @@ export function schedule(tasks: Task[], root: string, until: string) {
 export function delayDate(text: string, base: string) {
   if (
     !base ||
-    /\b(if|might|maybe|not|no longer|could)\b/i.test(text) ||
-    !/(delay|late|slip|push(?:ed)? back|behind schedule)/i.test(text)
+    /\b(if|might|maybe|not|no|could|would|isn[’\x27]t|wasn[’\x27]t)\b|\?/i.test(text) ||
+    !/\b(delay(?:ed|s)?|late|slip(?:ped|ping|s)?|push(?:ed)? back|behind schedule)\b/i.test(text)
   )
     return "";
   const explicit = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
@@ -194,6 +207,83 @@ export function delayDate(text: string, base: string) {
   if (!count) return "";
   const days = Number(count) || ["", "one", "two", "three", "four", "five"].indexOf(count);
   return days > 0 ? addWorkingDays(base, days, calendar) : "";
+}
+// Only infer a task for an unambiguous delay in this project. A reference to
+// more than one task stays a discussion until a human picks the affected task.
+function mentionedTask(tasks: Task[], project: string, body: string) {
+  const keys = new Set(body.toUpperCase().match(/\bSTR-\d+\b/g) || []);
+  const words = (s: string) =>
+    " " +
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim() +
+    " ";
+  const normalized = words(body);
+  const matches = tasks.filter(
+    (t) =>
+      t.project === project &&
+      (keys.size
+        ? keys.has(t.key)
+        : t.title.trim().length >= 3 && normalized.includes(words(t.title))),
+  );
+  const task = matches[0];
+  return matches.length === 1 && task && task.status !== "Done" && delayDate(body, task.due)
+    ? task
+    : undefined;
+}
+
+export function previewRecovery(all: Task[], risk: Risk, option: Strategy, members: Member[]) {
+  const tasks = all.filter((t) => t.project === risk.project).map((t) => ({ ...t }));
+  const task = tasks.find((t) => t.id === option.task),
+    root = tasks.find((t) => t.id === risk.task);
+  if (!root || !task || task.status === "Done" || !risk.changes.some((c) => c.id === task.id))
+    throw Error("Choose an affected task.");
+  let reason = "";
+  const previous = { owner: task.owner, due: task.due, after: task.after };
+  if (option.mode === "parallel") {
+    if (!task.after.includes(root.id) || !task.due)
+      throw Error("Only direct, dated successors can be separated.");
+    task.after = task.after.filter((id) => id !== root.id);
+    if (
+      tasks.some(
+        (t) =>
+          task.after.includes(t.id) &&
+          t.status !== "Done" &&
+          (!t.due || addWorkingDays(t.due, task.duration ?? 1, calendar) > task.due),
+      )
+    )
+      throw Error("Resolve other prerequisites first.");
+    reason =
+      "Remove " +
+      root.key +
+      " as a prerequisite of " +
+      task.key +
+      ". Only approve if this work can safely run independently.";
+  } else if (option.mode === "defer") {
+    if (task === root || task.priority === "High" || tasks.some((t) => t.after.includes(task.id)))
+      throw Error("Only noncritical leaf deliverables may be deferred.");
+    task.due = "";
+    reason =
+      "Move " + task.key + " out of the dated release. Keep the task open without a deadline.";
+  } else {
+    const person = members.find((m) => m.id === option.owner);
+    if (!person || task.owner === option.owner) throw Error("Choose another current teammate.");
+    task.owner = option.owner;
+    reason = "Assign " + task.key + " to " + person.name + ". No time savings assumed.";
+  }
+  const changes = schedule(tasks, risk.task, risk.until).filter(
+    (c) => option.mode !== "defer" || c.id !== task.id,
+  );
+  if (option.mode === "defer") changes.push({ id: task.id, from: previous.due, to: "" });
+  const dates = new Map(changes.map((c) => [c.id, c.to]));
+  const finish = tasks
+    .filter((t) => t.status !== "Done")
+    .reduce((d, t) => {
+      const due = dates.get(t.id) ?? t.due;
+      return due > d ? due : d;
+    }, "");
+  return { changes, reason, finish, task, previous };
 }
 export function apply(data: Data, input: Action, actor: Member, members: Member[]) {
   const a = command.parse(input),
@@ -277,7 +367,8 @@ export function apply(data: Data, input: Action, actor: Member, members: Member[
       break;
     }
     case "message": {
-      const task = find(a.task);
+      const task = a.task ? find(a.task) : mentionedTask(data.tasks, a.project, a.body);
+      const taskId = task?.id ?? "";
       if (a.task && (!task || task.project !== a.project))
         throw new Error("Select a task in this project.");
       const id = key();
@@ -287,7 +378,7 @@ export function apply(data: Data, input: Action, actor: Member, members: Member[
         at,
         project: a.project,
         body: a.body,
-        task: a.task,
+        task: taskId,
       });
       target = id;
       text = "Posted an update" + (task ? " on " + task.key : "");
@@ -296,11 +387,11 @@ export function apply(data: Data, input: Action, actor: Member, members: Member[
         throw new Error("Choose an open task and a date after its existing deadline.");
       if (until && task) {
         for (const r of data.risks)
-          if (r.task === a.task && r.state === "Pending") r.state = "Outdated";
+          if (r.task === taskId && r.state === "Pending") r.state = "Outdated";
         created = target = key();
         data.risks.unshift({
           id: target,
-          task: a.task,
+          task: taskId,
           project: a.project,
           body: a.body,
           messageId: id,
@@ -313,13 +404,13 @@ export function apply(data: Data, input: Action, actor: Member, members: Member[
               version: data.version + 1,
               choice: "Suggested",
               until,
-              changes: schedule(data.tasks, a.task, until).map((c) => ({
+              changes: schedule(data.tasks, taskId, until).map((c) => ({
                 ...c,
                 title: find(c.id)!.title,
               })),
             },
           ],
-          changes: schedule(data.tasks, a.task, until),
+          changes: schedule(data.tasks, taskId, until),
         });
         text = "Suggested new dates for " + task.title;
       }
@@ -367,6 +458,12 @@ export function apply(data: Data, input: Action, actor: Member, members: Member[
             JSON.stringify(risk.changes)
           )
             throw new Error("The schedule changed. Review a fresh suggestion.");
+          if (a.strategy) {
+            const v = previewRecovery(data.tasks, risk, a.strategy, members);
+            risk.recovery = { option: a.strategy, reason: v.reason, previous: v.previous };
+            risk.changes = v.changes;
+            Object.assign(find(v.task.id)!, v.task);
+          }
           for (const change of risk.changes) find(change.id)!.due = change.to;
           for (const old of data.risks)
             if (old.project === risk.project && old.state === "Pending") old.state = "Outdated";
@@ -374,7 +471,7 @@ export function apply(data: Data, input: Action, actor: Member, members: Member[
         risk.state = a.choice === "Approve" ? "Approved" : "Rejected";
         risk.reviewer = actor.id;
       }
-      log(a.choice);
+      log(risk.recovery ? "Approved · " + risk.recovery.reason : a.choice);
       text =
         (a.choice === "Revise" ? "Revised" : risk.state) +
         " dates for " +

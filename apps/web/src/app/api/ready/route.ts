@@ -1,3 +1,4 @@
+import { mailReady } from "@/lib/delivery";
 import { NextResponse } from "next/server";
 import { getMongoDb, isMongoConfigured } from "@strata/db";
 
@@ -6,8 +7,8 @@ export const runtime = "nodejs";
 export async function GET() {
   if (!isMongoConfigured()) {
     return NextResponse.json(
-      { ready: false, demo: true, mode: "local_test_data", database: "not_configured" },
-      { headers: { "Cache-Control": "private, no-store" } },
+      { ready: false, database: "not_configured" },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
     );
   }
   try {
@@ -18,21 +19,26 @@ export async function GET() {
       !hosted ||
       Boolean(
         process.env.AUTH_SECRET &&
-        process.env.EMAIL_FROM &&
-        process.env.RESEND_API_KEY &&
+        mailReady() &&
+        process.env.AUTH_SECRET.length >= 32 &&
         process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://") &&
-        process.env.STRATA_ENABLE_DEV_IDENTITIES !== "true",
+        process.env.STRATA_ENABLE_DEV_IDENTITIES === "false" &&
+        process.env.STRATA_ENV_MODE === "private_dev" &&
+        process.env.STRATA_REQUIRE_VERIFICATION === "true" &&
+        process.env.NEXTAUTH_URL === process.env.NEXT_PUBLIC_APP_URL &&
+        !process.env.STRATA_TEST_ISOLATED &&
+        process.env.STRATA_EMAIL_MODE !== "preview",
       );
     return NextResponse.json(
       { ready, mode: "mongodb" },
       { status: ready ? 200 : 503, headers: { "Cache-Control": "private, no-store" } },
     );
-  } catch (err) {
+  } catch {
     return NextResponse.json(
       {
         ready: false,
         mode: "mongodb",
-        error: err instanceof Error ? err.name : "connection_failed",
+        error: "connection_failed",
       },
       { status: 503, headers: { "Cache-Control": "private, no-store" } },
     );

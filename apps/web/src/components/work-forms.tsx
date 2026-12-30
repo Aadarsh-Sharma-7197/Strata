@@ -1,6 +1,9 @@
 "use client";
+import { dependencyMap } from "../lib/dependency-map";
+import { terms, cosine } from "../lib/retrieval";
+import { clips } from "../lib/audio-chunks";
 import { Dictate } from "./dictate";
-import { useState } from "react";
+import { useState,useEffect,useRef } from "react";
 import { parseMeetingTranscript } from "@strata/ai";
 import type { Action, Data, Task, Member, Note } from "@/lib/team";
 export type Save = (a: Action) => Promise<void>;
@@ -133,6 +136,7 @@ export function ProjectForm({
   );
 }
 export function TaskForm({
+  url,
   save,
   task,
   data,
@@ -141,13 +145,60 @@ export function TaskForm({
   self,
 }: {
   save: Save;
+  url: string;
   task?: Task;
   data: Data;
   project: string;
   members: Member[];
   self: string;
 }) {
+  const [title, rename] = useState(task?.title ?? "");
+  const [meaning, showMeaning] = useState({ query: "", text: "" });
+  async function compare() {
+    const q = title.trim();
+    showMeaning({ query: q, text: "Comparing task meanings..." });
+    try {
+      const response = await fetch(url.replace(/board$/, "search"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "semantic", q }),
+      });
+      if (!response.ok) throw Error();
+      const { results } = (await response.json()) as { results: { id: string }[] };
+      const candidates = results
+        .map((r) =>
+          data.tasks.find((t) => t.id === r.id && t.id !== task?.id && t.status !== "Done"),
+        )
+        .filter(Boolean)
+        .slice(0, 3);
+      showMeaning({
+        query: q,
+        text: candidates.length
+          ? "Closest open tasks for review · " +
+            candidates.map((c) => c!.key + " " + c!.title).join(", ")
+          : "No open tasks among the closest matches.",
+      });
+    } catch {
+      showMeaning({ query: q, text: "Comparison unavailable. Try again." });
+    }
+  }
+  const tokens = terms(title);
+  const matches =
+    title.trim().length < 3
+      ? []
+      : data.tasks
+          .filter(
+            (t) =>
+              t.id !== task?.id &&
+              t.status !== "Done" &&
+              (t.title.trim().toLowerCase() === title.trim().toLowerCase() ||
+                (tokens.length >= 2 && cosine(tokens, terms(t.title)) >= 0.74)),
+          )
+          .slice(0, 3);
   const [pid, set] = useState(task?.project || project);
+  const downstream = task
+    ? dependencyMap(data.tasks.filter((t) => t.project === pid)).trace(task.id)
+    : new Set<string>();
   const others = data.tasks.filter((t) => t.project === pid && t.id !== task?.id);
   return (
     <form
@@ -176,8 +227,23 @@ export function TaskForm({
       </label>
       <label>
         Task name
-        <input name="title" required maxLength={200} defaultValue={task?.title} />
+        <input
+          name="title"
+          required
+          maxLength={200}
+          value={title}
+          onChange={(e) => rename(e.target.value)}
+        />
+        {matches.length > 0 && (
+          <small role="status">
+            Similar work · {matches.map((t) => t.key + " " + t.title).join(", ")}
+          </small>
+        )}
       </label>
+      <button type="button" disabled={title.trim().length < 3} onClick={compare}>
+        Compare by meaning
+      </button>
+      {meaning.query === title.trim() && meaning.text && <p role="status">{meaning.text}</p>}
       <label>
         Description
         <textarea name="body" defaultValue={task?.body} />
@@ -197,6 +263,17 @@ export function TaskForm({
         <label>
           Due date
           <input type="date" name="due" defaultValue={task?.due} />
+        </label>
+        <label>
+          Remaining working days
+          <input
+            type="number"
+            min={1}
+            max={365}
+            name="duration"
+            defaultValue={task?.duration ?? 1}
+            required
+          />
         </label>
         <label>
           Status
@@ -230,7 +307,7 @@ export function TaskForm({
                 ))}
             </select>
           </label>
-          <details open={!!task?.after.length}>
+          <details open={!!task}>
             <summary>Waiting for other tasks?</summary>
             <p>Link work that must finish first. A delay can affect this task’s due date.</p>
             {others.map((t) => (
@@ -239,9 +316,11 @@ export function TaskForm({
                   type="checkbox"
                   name="after"
                   value={t.id}
+                  disabled={downstream.has(t.id)}
                   defaultChecked={task?.after.includes(t.id)}
                 />{" "}
                 {t.title}
+                {downstream.has(t.id) && " (already depends on this task)"}
               </label>
             ))}
           </details>
@@ -252,16 +331,25 @@ export function TaskForm({
   );
 }
 export function NoteForm({
+  audioWorkspace,
   save,
   note,
   type,
   project,
 }: {
   save: Save;
+  audioWorkspace?: string;
   note?: Note;
   type: Note["type"];
   project: string;
 }) {
+  const controller=useRef<AbortController|null>(null);
+  useEffect(()=>()=>controller.current?.abort(),[]);
+  const [resume, progress] = useState(0);
+  const [audio, pick] = useState<File>(),
+    [consent, grant] = useState(false),
+    [info, tell] = useState(""),
+    [recording, wait] = useState(false);
   const [body, set] = useState(note?.body || ""),
     [title, name] = useState(note?.title || "");
   const meeting = type === "Meetings",
@@ -296,10 +384,96 @@ export function NoteForm({
           <input name="due" defaultValue={note?.due} type="date" />
         </label>
       )}
-      {meeting && <Dictate append={(s) => set((b) => (b + "\n" + s).trim().slice(0, 24000))} />}
+      {meeting && audioWorkspace && (
+        <details>
+          <summary>Transcribe a recording</summary>
+          <p>
+            MP3 or WAV up to 32 MiB. Larger files are split locally into 90-second clips up to 20
+            minutes. Each clip uses one AI request. Speaker labels restart per clip. Check speaker
+            labels and wording before saving.
+          </p>
+          <input
+            aria-label="Meeting recording"
+            disabled={recording}
+            type="file"
+            accept=".mp3,.wav"
+            onChange={(e) => {
+              pick(e.target.files?.[0]);
+              progress(0);
+              grant(false);
+              tell("");
+            }}
+          />
+          <label>
+            <input
+              type="checkbox"
+              checked={consent}
+              disabled={recording}
+              onChange={(e) => grant(e.target.checked)}
+            />{" "}
+            I have permission to send this recording to Gemini for transcription.
+          </label>
+          <button
+            type="button"
+            disabled={recording || !consent || !audio}
+            onClick={async () => {
+              if (!audio || audio.size > 33554432 || !audio.size)
+                return tell("Choose a recording up to 32 MiB.");
+              wait(true);
+              tell("Transcribing…");
+              try {
+                const request=new AbortController();controller.current=request;
+                const parts = await clips(audio);
+                let accumulated = body;
+                for (let i = resume; i < parts.length; i++) {
+                  tell("Transcribing clip " + (i + 1) + " of " + parts.length);
+                  const res = await fetch(
+                    "/api/workspaces/" + encodeURIComponent(audioWorkspace) + "/board",
+                    {
+                      method: "POST",
+                      body: parts[i]!,signal:request.signal,
+                      headers: {
+                        "Content-Type": "application/octet-stream",
+                        "X-Strata-Audio-Consent": "granted",
+                      },
+                    },
+                  );
+                  if (!res.ok)
+                    return tell(
+                      res.status === 429
+                        ? "AI usage limit reached."
+                        : "Check the format or try a shorter clip. You can also paste your transcript.",
+                    );
+                  const { text } = await res.json();
+                  if ((accumulated + "\n" + text).length > 24000)
+                    return tell("The combined transcript is too long. Use a shorter clip.");
+                  accumulated = (accumulated + "\n" + text).trim();
+                  set(accumulated);
+                  progress(i + 1);
+                }
+                progress(0);
+                pick(undefined);
+                tell("Added for review. Save when ready.");
+              } catch {
+                tell("Transcription unavailable. Paste notes or retry.");
+              } finally {
+                wait(false);
+                grant(false);
+              }
+            }}
+          >
+            {resume ? "Resume transcription" : "Transcribe with Gemini"}
+          </button>
+          {recording&&<button type="button" onClick={()=>controller.current?.abort()}>Stop transcription</button>}<p role="status">{info}</p>
+        </details>
+      )}
+      {meeting && !recording && (
+        <Dictate append={(s) => set((b) => (b + "\n" + s).trim().slice(0, 24000))} />
+      )}
       <label>
         {meeting ? "Transcript or notes" : "Content"}
         <textarea
+          readOnly={recording}
           rows={8}
           maxLength={24000}
           placeholder={
@@ -332,12 +506,14 @@ export function NoteForm({
         <details key={i}>
           <summary>Earlier version {note.versions.length - i}</summary>
           <p>{v}</p>
-          <button type="button" onClick={() => set(v)}>
+          <button disabled={recording} type="button" onClick={() => set(v)}>
             Restore to editor
           </button>
         </details>
       ))}
-      <button className="primary">Save {meeting ? "meeting" : "document"}</button>
+      <button disabled={recording} className="primary">
+        Save {meeting ? "meeting" : "document"}
+      </button>
     </form>
   );
 }
@@ -349,7 +525,9 @@ export function InviteForm({ id }: { id: string }) {
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        const email = new FormData(e.currentTarget).get("email");
+        const form = new FormData(e.currentTarget);
+        const email = form.get("email"),
+          sendEmail = form.has("sendEmail");
         wait(true);
         set("");
         show("");
@@ -357,11 +535,13 @@ export function InviteForm({ id }: { id: string }) {
           const res = await fetch("/api/onboarding/invite", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ workspaceId: id, email }),
+            body: JSON.stringify({ workspaceId: id, email, sendEmail }),
           });
           const r = await res.json();
           if (!res.ok) throw Error(r.error.message);
           set(r.inviteUrl);
+          if (sendEmail)
+            show(r.emailed ? "Invitation sent" : "Email not confirmed. Share the link privately.");
         } catch (e) {
           show((e as Error).message);
         } finally {
@@ -377,6 +557,9 @@ export function InviteForm({ id }: { id: string }) {
       <label>
         Email address
         <input name="email" type="email" required />
+      </label>
+      <label className="flex gap-2">
+        <input type="checkbox" name="sendEmail" /> Email invitation
       </label>
       <button disabled={busy} className="primary">
         Create invitation link

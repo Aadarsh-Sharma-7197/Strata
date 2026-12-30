@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { SignJWT } from "jose";
 export function subscribeToken(key: string, userId: string, workspace: string) {
   const [kid, secret] = key.split(":");
@@ -10,4 +11,15 @@ export function subscribeToken(key: string, userId: string, workspace: string) {
     .setIssuedAt()
     .setExpirationTime("10m")
     .sign(new TextEncoder().encode(secret));
+}
+
+export function channelScope(workspace: string, members: { id: string }[]) {
+  return (
+    workspace +
+    "." +
+    createHash("sha256")
+      .update(JSON.stringify(members.map((m) => m.id).sort()))
+      .digest("hex")
+      .slice(0, 32)
+  );
 }

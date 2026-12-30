@@ -1,0 +1,3 @@
+import {it,expect} from "vitest";
+import {wave} from "../../apps/web/src/lib/audio-chunks";
+it("produces independently decodable, bounded WAV clips",()=>{const b=wave(new Float32Array(1440000)),v=new DataView(b);expect(b.byteLength).toBeLessThan(3145728);expect(v.getUint32(24,true)).toBe(16000);expect(v.getUint32(40,true)).toBe(b.byteLength-44);expect(String.fromCharCode(...new Uint8Array(b,8,4))).toBe("WAVE")});

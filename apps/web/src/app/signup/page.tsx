@@ -34,7 +34,11 @@ export default function SignUpPage() {
       }
       const next = new URLSearchParams(location.search).get("next");
       window.location.replace(
-        next && /^\/invite\/[\w-]+$/.test(next) ? next : data.nextUrl || "/app",
+        data.nextUrl?.startsWith("/confirm")
+          ? data.nextUrl
+          : next && /^\/invite\/[\w-]+$/.test(next)
+            ? next
+            : data.nextUrl || "/app",
       );
       return;
     } catch {
