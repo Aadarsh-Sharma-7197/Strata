@@ -88,7 +88,7 @@ it("previews primary calendar privately and shares only checked events, retainin
 
 it("cancelling Google consent leaves the project unchanged", async () => {
   const { save, fetcher, data } = fixture(true);
-  await screen.findByText("Google access was not granted.");
+  await screen.findByText(/Google access was not granted.*approve read-only access/);
   expect(fetcher).not.toHaveBeenCalled();
   expect(save).not.toHaveBeenCalled();
   expect(data.notes).toHaveLength(0);
