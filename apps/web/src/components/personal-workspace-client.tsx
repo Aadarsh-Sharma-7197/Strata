@@ -694,6 +694,7 @@ export function PersonalWorkspaceClient({
         <button
           className="compact" data-tour="menu"
           onClick={() => toggle(!menu)}
+          disabled={!ready}
           aria-label="Workspace menu"
           aria-expanded={menu}
         >

@@ -34,7 +34,11 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   const box = page.locator("dialog");
   const submit = async (name: string) => box.getByRole("button", { name, exact: true }).click();
   async function nav(label: string, p = page) {
-    if (await button(p, "Workspace menu").isVisible()) await button(p, "Workspace menu").click();
+    // The streamed fallback has no navigation. Wait for hydration before choosing the layout.
+    await expect(p.getByLabel("Switch workspace")).toBeEnabled();
+    const menu = button(p, "Workspace menu");
+    if (await menu.isVisible() && await menu.getAttribute("aria-expanded") !== "true")
+      await menu.click();
     await p
       .locator("aside nav")
       .getByRole("button", { name: new RegExp("^" + label) })
