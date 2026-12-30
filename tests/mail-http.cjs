@@ -155,13 +155,14 @@ async function run() {
       workspaceId,
       base,
     });
-    const deletion = (email, cookie) =>
+    const deletion = (email, cookie, requestOrigin = origin) =>
       fetch(origin + "/api/auth/delete-account", {
         method: "POST",
-        headers: { cookie, origin, "Content-Type": "application/json" },
+        headers: { cookie, origin: requestOrigin, "Content-Type": "application/json" },
         body: JSON.stringify({ email, confirm: "DELETE MY ACCOUNT" }),
       });
     const disposable = await register("remove@example.invalid");
+    assert.equal((await deletion("remove@example.invalid", disposable, "https://other.invalid")).status, 403);
     assert.equal((await deletion("wrong@example.invalid", disposable)).status, 422);
     assert.equal((await deletion("remove@example.invalid", disposable)).status, 200);
     assert.equal((await deletion("remove@example.invalid", disposable)).status, 401);

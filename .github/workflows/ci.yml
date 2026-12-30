@@ -35,7 +35,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run eval:fixtures
-      - run: npm run build
+      # The browser and HTTP harnesses each supply their own isolated origin at startup.
+      - run: env -u NEXT_PUBLIC_APP_URL npm run build
       - name: Prepare isolated browser tests
         run: |
           npm install --no-save --ignore-scripts mongodb-memory-server-core@10.1.4
