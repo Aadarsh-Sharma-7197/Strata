@@ -11,7 +11,7 @@ type Identity = {
         scope: string;
         include_granted_scopes: boolean;
         callback: (r: { access_token?: string }) => void;
-        error_callback: () => void;
+        error_callback: (error?: { type?: string }) => void;
       }) => { requestAccessToken: () => void };
     };
   };
@@ -56,6 +56,7 @@ export function Connections({
     try {
       const rows = await fn();
       set(rows);
+      show("");
       if (!rows.length) show("No records found. Try another source.");
     } catch (e) {
       show((e as Error).message);
@@ -79,18 +80,30 @@ export function Connections({
     const scope =
       "https://www.googleapis.com/auth/" +
       (calendar ? "calendar.events.readonly" : "gmail.readonly");
+    show("Complete the read-only request in the Google window. Nothing is imported until you select items.");
     const token = await new Promise<string>((resolve, reject) => {
-      const cancel = () => reject(Error("Google access was not granted."));
+      const timer = window.setTimeout(() => reject(Error("Google approval timed out. Close the sign-in window and try again.")), 120000);
+      const cancel = (error?: { type?: string }) => {
+        window.clearTimeout(timer);
+        reject(Error(error?.type === "popup_failed_to_open"
+          ? "Allow pop-ups for Strata, then try the Google preview again."
+          : "Google access was not granted. Reopen the preview and approve read-only access to see your items."));
+      };
       google()!
         .accounts.oauth2.initTokenClient({
           client_id: client,
           scope,
           include_granted_scopes: false,
-          callback: (r) => (r.access_token ? resolve(r.access_token) : cancel()),
+          callback: (r) => {
+            window.clearTimeout(timer);
+            if (r.access_token) resolve(r.access_token);
+            else cancel();
+          },
           error_callback: cancel,
         })
         .requestAccessToken();
     });
+    show("");
     if (calendar)
       return events(
         (
@@ -243,7 +256,7 @@ export function Connections({
             connecting an account.
           </p>
         )}
-        <p role="status">{loading ? "Fetching updates…" : msg}</p>
+        <p role="status">{loading && !msg ? "Fetching updates…" : msg}</p>
         {items.length > 0 && (
           <form
             onSubmit={(e) => {

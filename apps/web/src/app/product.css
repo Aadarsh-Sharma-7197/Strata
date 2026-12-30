@@ -805,6 +805,19 @@
 .desk button.chart-row{display:grid;position:sticky;left:0;width:162px;height:56px;justify-content:stretch;grid-template-columns:minmax(0,1fr);gap:1px;border-color:var(--rule)}.chart-row b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.desk .board button[draggable=true]{cursor:grab}.desk .board section:has(button:active){outline:1px solid #3765e4}
 .desk .outlook{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}.desk .outlook button{align-items:start;flex-direction:column;padding:18px;border-color:var(--rule);border-top:3px solid #3462eb;overflow-wrap:anywhere}.outlook b{font-size:19px}.outlook span{font-size:13px}.desk .recovery article{border-left:3px solid #3462eb;padding:14px;background:var(--pale);margin-block:10px}.recovery article button{margin-top:12px;display:block}
 /* Signed-in workspace surfaces */
+.desk button.text-white {background:#13251c;color:#fff;border-color:#13251c}
+.desk button.text-white:hover {background:#2f503e}
+.desk .tour-panel button[aria-label="Close tour"] {padding:0;width:36px;min-height:36px;flex:none}
+.desk .tour-panel h2 {font-size:22px;margin:12px 0;line-height:1.2}
+.desk .tour-panel button {padding-inline:9px}
+.desk .tour-panel button svg {flex-shrink:0}
+.desk .tour-panel button:focus-visible {outline:2px solid #7117cf;outline-offset:2px}
+@media(max-width:620px){
+ .desk[data-signed-in]>header button[aria-label="Help"] {display:inline-flex}
+ .desk[data-signed-in]>header button {padding-inline:7px}
+ .desk[data-signed-in]>header select {width:0;min-width:0}
+ .desk .tour-panel {max-height:calc(100dvh - 96px)!important}
+}
 .desk[data-signed-in] {background:#edf1ef; --rule:#d4ded8}
 .desk[data-signed-in]>aside {background:#15251f;color:#f5faf6;border:0}
 .desk[data-signed-in] nav small {color:#a8beb3;letter-spacing:.12em}

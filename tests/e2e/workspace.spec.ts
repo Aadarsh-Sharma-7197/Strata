@@ -106,6 +106,7 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   await screenshot("after-workspace");
   await click("Take a tour");
   await expect(page.getByText("Switch or create workspaces")).toBeVisible();
+  await expect(button(page,"Next")).toHaveCSS("background-color","rgb(19, 37, 28)");
   await page.keyboard.press("ArrowRight");
   await expect(page.getByText("Organized around what you do")).toBeVisible();
   await page.keyboard.press("Escape");

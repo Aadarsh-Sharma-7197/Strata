@@ -356,7 +356,7 @@ export function WorkspaceSpotlightTour({
               <div className="flex items-start justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.05em] text-[#58645E]">
                   <span className="inline-block h-2 w-2" style={{ backgroundColor: step.accent }} />
-                  {step.chapter} · {String(stepIdx + 1).padStart(2, "0")} / {String(WORKSPACE_TOUR_STEPS.length).padStart(2, "0")}
+                  {step.chapter} · Step {stepIdx+1} of {String(WORKSPACE_TOUR_STEPS.length).padStart(2, "0")}
                 </span>
                 <button
                   type="button"
