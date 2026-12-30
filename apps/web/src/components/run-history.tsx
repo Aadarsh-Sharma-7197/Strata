@@ -1,4 +1,5 @@
 "use client";
+import { PendingRows } from "./workspace-loading";
 import { useState } from "react";
 type Item = {
   _id: string;
@@ -44,6 +45,7 @@ export function RunHistory({
         {rows.length ? "Refresh activity" : "Load activity"}
       </button>
       <p role="status">{status}</p>
+      {status === "Loading…" && !rows.length && <PendingRows />}
       {rows.map((r) => (
         <details key={r._id}>
           <summary className="line">

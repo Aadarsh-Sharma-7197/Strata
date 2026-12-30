@@ -1,4 +1,5 @@
 "use client";
+import { PendingRows } from "./workspace-loading";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { rank, duplicates, records, type RecordText } from "@/lib/retrieval";
 import type { Data, Task } from "@/lib/team";
@@ -46,6 +47,7 @@ export function FindWork({
   owner: boolean;
   members: { id: string; name: string }[];
 }) {
+  const [looking, setLooking] = useState(false);
   const [extra, set] = useState<RecordText[]>([]),
     [vectors, enable] = useState(false),
     [message, show] = useState(""),
@@ -84,6 +86,7 @@ export function FindWork({
   ];
   async function find(op: string, signal?: AbortSignal) {
     const current = ++request.current;
+    setLooking(op === "lookup");
     try {
       const r = await fetch(url.replace(/board$/, "search"), {
         method: "POST",
@@ -108,11 +111,14 @@ export function FindWork({
       );
     } catch (e) {
       if (!signal?.aborted && current === request.current) show((e as Error).message);
+    } finally {
+      if (current === request.current) setLooking(false);
     }
   }
   useEffect(() => {
     const controller = new AbortController();
     const start = request.current;
+    setLooking(true);
     set([]);
     show("");
     const timer = setTimeout(() => {
@@ -213,7 +219,7 @@ export function FindWork({
           </>
         )}
       </details>
-      <p role="status">{busy ? "Working…" : message}</p>
+      <p role="status" className={busy || looking ? "working-label" : undefined}>{busy ? "Working…" : looking && !results.length ? "Searching…" : message}</p>
       {results.length ? (
         results.map((r) => (
           <button key={r.id} className="line" onClick={() => source(r.id)}>
@@ -221,7 +227,7 @@ export function FindWork({
           </button>
         ))
       ) : (
-        <p>No matching records. Try a shorter phrase.</p>
+        busy || looking ? <PendingRows /> : <p>No matching records. Try a shorter phrase.</p>
       )}
     </>
   );

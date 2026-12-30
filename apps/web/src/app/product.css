@@ -857,3 +857,146 @@
 .desk [data-workspace-tour] .tour-panel {max-height:calc(100dvh - 32px);overflow:auto;border-radius:14px;border-color:#b7c9be;box-shadow:0 20px 60px #0d241c40}
 .desk [data-workspace-tour] {outline:none}
 @media(prefers-reduced-motion:reduce){.desk [data-workspace-tour] *{transition:none!important;animation:none!important}}
+
+/* Motion stays scoped to the signed-in workspace. */
+.workspace-loading header span {
+  margin-left: auto;
+  color: #42554b;
+  font-size: 13px;
+}
+.workspace-loading aside .pending-rows { margin-top: 22px; opacity: .24 }
+.workspace-loading aside .pending-rows span i:last-child { display: none }
+.workspace-loading i, .desk .pending-rows i {
+  display: block;
+  height: 10px;
+  width: 66%;
+  background: #e3ebe7;
+  border-radius: 5px;
+}
+.workspace-loading .loading-title { margin: 6px 0 38px }
+.workspace-loading .loading-title i:first-child { width: 132px; background: #cedbd3 }
+.workspace-loading .loading-title i:last-child {
+  height: clamp(34px, 4vw, 60px);
+  margin-top: 14px;
+  width: min(78%, 460px);
+  background: #d9e3de;
+}
+.workspace-loading section > i { height: 21px; width: 38%; margin-bottom: 16px }
+.desk .pending-rows { pointer-events: none; margin-block: 8px }
+.desk .pending-rows > div {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 0;
+}
+.desk .pending-rows > div > i { width: 30px; height: 30px; border-radius: 8px }
+.desk .pending-rows span { flex: 1 }
+.desk .pending-rows span i + i { width: 45%; margin-top: 8px; height: 8px }
+.desk .pending-rows > div:nth-child(2n) span i:first-child { width: 83% }
+.desk .pending-rows > div:nth-child(3n) span i:first-child { width: 54% }
+.desk .workspace-feedback {
+  position: fixed;
+  z-index: 38;
+  inset: auto 20px max(22px, env(safe-area-inset-bottom)) auto;
+  max-width: min(410px, calc(100vw - 40px));
+  background: #142a21;
+  box-shadow: 0 8px 32px #10201925;
+  border: 1px solid #40534b;
+  border-radius: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 13px 17px;
+  color: white;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.desk .workspace-feedback span[aria-hidden] {
+  background: #cfef8a;
+  color: #142a21;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.desk .working-label, .desk button[aria-busy=true] { display: inline-flex; align-items: center; gap: 9px }
+.desk .working-label::before, .desk button[aria-busy=true]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  flex-shrink: 0;
+}
+.desk dialog .save-feedback {
+  position: sticky;
+  bottom: 0;
+  background: #193628;
+  padding: 10px 16px;
+  border-radius: 8px;
+  color: white;
+  margin: 0;
+}
+.desk[data-signed-in] :is(input,select,textarea):focus-visible {
+  outline: 2px solid #247954;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #23825018;
+}
+.desk .board .lane-count {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #ffffffc4;
+  color: #314439;
+  font-variant-numeric: tabular-nums;
+}
+.desk[data-signed-in] .board section[data-drop=true] {
+  outline: 2px dashed #267451;
+  outline-offset: -3px;
+  background: #e4f4df;
+}
+.desk .board button[draggable=true] { cursor: grab }
+.desk .board button[draggable=true]:active { cursor: grabbing }
+.desk .columns > section:focus-within { border-color: #a4bba9 }
+@keyframes strata-sheen { from { background-position: 140% 0 } to { background-position: -40% 0 } }
+@keyframes strata-turn { to { transform: rotate(360deg) } }
+@keyframes strata-in { from { opacity: 0; transform: translateY(7px) } to { opacity: 1; transform: none } }
+@keyframes strata-pop { from { transform: scale(.7) } 65% { transform: scale(1.1) } to { transform: scale(1) } }
+@media (prefers-reduced-motion: no-preference) {
+  .desk .pending-rows i, .workspace-loading .loading-title i, .workspace-loading section > i {
+    background-image: linear-gradient(105deg,transparent 35%,#ffffffac 50%,transparent 65%);
+    background-size: 300% 100%;
+    animation: strata-sheen 1.75s ease-in-out infinite;
+  }
+  .desk .working-label::before, .desk button[aria-busy=true]::before { animation: strata-turn .8s linear infinite }
+  .desk[data-signed-in] .workspace-feedback,
+  .desk[data-signed-in] .columns > section,
+  .desk[data-signed-in] .board > section,
+  .desk[data-signed-in] .board > section > button,
+  .desk[data-signed-in] dialog[open] fieldset {
+    animation: strata-in .26s cubic-bezier(.22,1,.36,1) backwards;
+  }
+  .desk[data-signed-in] :is(.columns,.board) > section:nth-child(2) { animation-delay: 35ms }
+  .desk[data-signed-in] :is(.columns,.board) > section:nth-child(3) { animation-delay: 70ms }
+  .desk[data-signed-in] :is(.columns,.board) > section:nth-child(n+4) { animation-delay: 105ms }
+  .desk .workspace-feedback span[aria-hidden], .desk nav [aria-current=page] svg,
+  .desk .milestones [data-complete=true] b { animation: strata-pop .32s cubic-bezier(.22,1,.36,1) }
+  .desk[data-signed-in] :is(button,input,textarea,select,.columns > section,.board > section) {
+    transition: background-color .17s, color .17s, border-color .17s, box-shadow .2s, transform .2s cubic-bezier(.2,.75,.3,1);
+  }
+  .desk[data-signed-in] button:enabled:active { transform: scale(.975) }
+  .desk[data-signed-in] .line:enabled:active { transform: scale(.995) }
+  @media (hover:hover) and (pointer:fine) {
+    .desk[data-signed-in] .columns > section:hover { box-shadow: 0 5px 16px #112f200b; border-color: #b0c5b9 }
+    .desk[data-signed-in] .board button:hover { box-shadow: 0 5px 12px #17352316 }
+    .desk[data-signed-in] nav button:not([aria-current]):hover { transform: translateX(3px) }
+    .desk[data-signed-in] button.primary:enabled:hover { box-shadow: 0 3px 10px #0c241b24; transform: translateY(-1px) }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk[data-signed-in] button:is(:hover,:active), .desk[data-signed-in] .line:hover svg { transform: none }
+}

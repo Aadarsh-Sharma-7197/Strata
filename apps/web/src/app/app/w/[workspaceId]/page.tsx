@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { WorkspaceLoading } from "@/components/workspace-loading";
 import { root } from "@/lib/revisions";
 import { getMongoDb } from "@strata/db";
 import { LoadBoard } from "@/components/load-board";
@@ -12,6 +14,18 @@ export default async function Workspace({ params }: { params: Promise<{ workspac
   if (!user) redirect("/signin");
   const context = await access(workspaceId, user.id).catch(() => null);
   if (!context) notFound();
+  return (
+    <Suspense key={workspaceId} fallback={<WorkspaceLoading />}>
+      <Board user={user} context={context} workspaceId={workspaceId} />
+    </Suspense>
+  );
+}
+
+async function Board({ user, context, workspaceId }: {
+  user: NonNullable<Awaited<ReturnType<typeof pageUser>>>;
+  context: Awaited<ReturnType<typeof access>>;
+  workspaceId: string;
+}) {
   const [all, stored] = await Promise.all([
     listUserWorkspaces(user.id),
     root(await getMongoDb(), workspaceId),

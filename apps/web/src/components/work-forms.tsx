@@ -1,4 +1,5 @@
 "use client";
+import { PendingRows } from "./workspace-loading";
 import { dependencyMap } from "../lib/dependency-map";
 import { terms, cosine } from "../lib/retrieval";
 import { clips } from "../lib/audio-chunks";
@@ -75,15 +76,16 @@ export function ProjectForm({
         <textarea
           value={body}
           onChange={(e) => set(e.target.value)}
+          readOnly={busy}
           placeholder="What are you building and when is it due?"
         />
       </label>
       <div className="actions">
-        <button type="button" onClick={template}>
+        <button type="button" disabled={busy} onClick={template}>
           Use launch template
         </button>
         {ai && (
-          <button type="button" disabled={busy || body.trim().length < 5} onClick={generate}>
+          <button type="button" disabled={busy || body.trim().length < 5} aria-busy={busy} onClick={generate}>
             {busy ? "Drafting…" : "Send brief to Gemini"}
           </button>
         )}
@@ -94,8 +96,10 @@ export function ProjectForm({
           : "AI planning requires a configured Gemini model. The editable template works offline from AI."}
       </p>
       {status && <p role="alert">{status}</p>}
+      {busy && !plan.length && <PendingRows />}
       {!!plan.length && (
         <>
+          <fieldset disabled={busy}>
           <strong>Review tasks before creating</strong>
           {plan.map((item, i) => (
             <div className="pair" key={i}>
@@ -127,6 +131,7 @@ export function ProjectForm({
           <button type="button" onClick={() => draft([])}>
             Clear plan
           </button>
+          </fieldset>
         </>
       )}
       <button disabled={busy} className="primary">

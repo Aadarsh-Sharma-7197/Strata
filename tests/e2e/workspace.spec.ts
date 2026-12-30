@@ -303,7 +303,25 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   await click("Make admin");
   await expect(page.getByText(/^(Active recently · )?admin$/i)).toBeVisible();
   await page.keyboard.press("Control+k");
-  await box.getByLabel("Search workspace").fill("Release notes");
+  const searchField = box.getByLabel("Search workspace");
+  let resumeLookup!: () => void;
+  const lookupGate = new Promise<void>(resolve => { resumeLookup = resolve; });
+  await page.route("**/api/workspaces/*/search", async route => {
+    await lookupGate;
+    await route.continue().catch(() => {});
+  }, { times: 1 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const lookupStarted = page.waitForRequest("**/api/workspaces/*/search");
+  await searchField.fill("zznomatchzz");
+  await lookupStarted;
+  const skeleton = box.locator(".pending-rows");
+  await expect(skeleton).toBeVisible();
+  await expect(skeleton.locator("i").first()).toHaveCSS("animation-name", "none");
+  await expect(box.getByText(/No matching records/)).toHaveCount(0);
+  resumeLookup();
+  await expect(skeleton).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await searchField.fill("Release notes");
   await expect(box).toContainText("QA follows");
   await page.keyboard.press("Escape");
   await nav("Settings");
@@ -334,6 +352,7 @@ test("a team can join, assign, discuss, approve and recover their work", async (
     await route.continue();
   });
   await click("Mark all read");
+  await expect(page.locator(".workspace-feedback")).toHaveText("Saving…");
   await page.getByLabel("Switch workspace").selectOption("+");
   await expect(box.getByLabel("Workspace name")).toBeDisabled();
   resume();

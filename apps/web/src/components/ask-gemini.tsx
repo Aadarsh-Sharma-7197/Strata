@@ -1,4 +1,5 @@
 "use client";
+import { PendingRows } from "./workspace-loading";
 import { useState } from "react";
 type Result = { text: string; links: { id: string; quote: string }[] };
 export function AskGemini({
@@ -47,7 +48,7 @@ export function AskGemini({
         excerpts to Gemini. Google may use free-tier inputs to improve its products. Only send
         information your team permits.
       </p>
-      <button disabled={busy || question.trim().length < 3 || question.length > 500} onClick={send}>
+      <button disabled={busy || question.trim().length < 3 || question.length > 500} aria-busy={busy} onClick={send}>
         {busy ? "Checking sources…" : "Share excerpts and ask Gemini"}
       </button>
       {prior && (
@@ -64,6 +65,7 @@ export function AskGemini({
           </button>
         </p>
       )}
+      {busy && !result && <PendingRows count={2} />}
       {result && (
         <div aria-live="polite">
           <p>{result.text}</p>

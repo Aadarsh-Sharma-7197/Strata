@@ -127,6 +127,9 @@ export function PersonalWorkspaceClient({
 
   const dialog = useRef<HTMLDialogElement>(null),
     last = useRef(0);
+  const [switching, setSwitching] = useState(false);
+  const [navigating, startNavigation] = React.useTransition();
+  const [dropTarget, setDropTarget] = useState("");
   const [now, setNow] = useState(initialTime);
   useEffect(() => {
     setReady(true);
@@ -697,7 +700,7 @@ export function PersonalWorkspaceClient({
           <Menu size={18} />
         </button>
         <select
-          disabled={!ready}
+          disabled={!ready || switching || navigating}
           aria-label="Switch workspace"
           data-tour="workspace-switcher"
           value={w.id}
@@ -705,6 +708,7 @@ export function PersonalWorkspaceClient({
             if (e.target.value === "+") show("Workspace");
             else {
               const id = e.target.value;
+              setSwitching(true);
               void fetch("/api/workspaces", {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
@@ -712,9 +716,10 @@ export function PersonalWorkspaceClient({
               })
                 .then((r) => {
                   if (!r.ok) throw Error();
-                  router.push("/app/w/" + id);
+                  startNavigation(() => router.push("/app/w/" + id));
                 })
-                .catch(() => fail("Couldn’t switch workspaces. Refresh and try again."));
+                .catch(() => fail("Couldn’t switch workspaces. Refresh and try again."))
+                .finally(() => setSwitching(false));
             }
           }}
         >
@@ -797,7 +802,15 @@ export function PersonalWorkspaceClient({
           <small className="sync-indicator" data-live={live}>{live ? "Live updates" : "Periodic refresh"}</small>
         )}
         {!modal && error && <p role="alert">{error}</p>}
-        {!modal && notice && <p role="status">{notice}</p>}
+        {!modal && (switching || navigating || busy || notice) && (
+          <div className="workspace-feedback" role="status" key={switching || navigating ? "switch" : busy ? "save" : notice}>
+            {switching || navigating || busy ? (
+              <span className="working-label">{switching || navigating ? "Opening workspace…" : "Saving…"}</span>
+            ) : (
+              <><span aria-hidden="true">✓</span>{notice}</>
+            )}
+          </div>
+        )}
         <div className="desk-page" data-view={view} key={view}>
           {view === "Home" && guide && checklist}
           {view === "Home" && (
@@ -853,7 +866,7 @@ export function PersonalWorkspaceClient({
                   <button key={p.id} className="line" onClick={() => go("Projects", p.id)}>
                     {p.title}
                     <span>
-                      {done} of {list.length} done <progress value={done} max={list.length || 1} />
+                      {done} of {list.length} done <progress aria-label={p.title + " completion"} value={done} max={list.length || 1} />
                     </span>
                   </button>
                 );
@@ -969,9 +982,19 @@ export function PersonalWorkspaceClient({
                   {statusList.map((status) => (
                     <section
                       key={status}
-                      onDragOver={(e) => e.preventDefault()}
+                      data-drop={dropTarget === status}
+                      onDragOver={(e) => {
+                        if (busy || !e.dataTransfer.types.includes("application/x-strata-card")) return;
+                        e.preventDefault();
+                        setDropTarget(status);
+                      }}
+                      onDragLeave={(e) => {
+                        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
+                          setDropTarget("");
+                      }}
                       onDrop={(e) => {
                         e.preventDefault();
+                        setDropTarget("");
                         const t = tasks.find(
                           (t) => t.id === e.dataTransfer.getData("application/x-strata-card"),
                         );
@@ -979,12 +1002,13 @@ export function PersonalWorkspaceClient({
                           void save({ ...t, kind: "task", status: status as Task["status"] }, t);
                       }}
                     >
-                      <small>{status}</small>
+                      <small>{status}<span className="lane-count" aria-hidden="true">{tasks.filter(t=>t.status===status).length}</span></small>
                       {tasks
                         .filter((t) => t.status === status)
                         .map((t) => (
                           <button
-                            draggable
+                            draggable={!busy}
+                            onDragEnd={() => setDropTarget("")}
                             onDragStart={(e) =>
                               e.dataTransfer.setData("application/x-strata-card", t.id)
                             }
@@ -1483,7 +1507,7 @@ export function PersonalWorkspaceClient({
             />
           )}
         </fieldset>
-        {busy && <p role="status">Saving…</p>}
+        {busy && <p className="save-feedback working-label" role="status">Saving…</p>}
       </dialog>
       <WorkspaceSpotlightTour
         open={tourOpen}

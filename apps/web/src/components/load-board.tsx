@@ -1,4 +1,5 @@
 "use client";
+import { WorkspaceLoading } from "./workspace-loading";
 import { useEffect, useState } from "react";
 import type { ComponentProps } from "react";
 import type { Data } from "@/lib/team";
@@ -38,15 +39,12 @@ export function LoadBoard({
       active = false;
     };
   }, [pointer, props.workspace.id]);
+  if (!data && !error) return <WorkspaceLoading />;
   return data ? (
     <PersonalWorkspaceClient {...props} initial={data} />
   ) : (
     <main id="main-content" className="desk p-12">
-      {error ? (
-        <button onClick={() => location.reload()}>Unable to load this revision. Refresh</button>
-      ) : (
-        <p role="status">Loading workspace…</p>
-      )}
+      <button onClick={() => location.reload()}>Unable to load this revision. Refresh</button>
     </main>
   );
 }

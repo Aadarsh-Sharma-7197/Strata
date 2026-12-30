@@ -1,4 +1,5 @@
 "use client";
+import { PendingRows } from "./workspace-loading";
 import { useState } from "react";
 import { privateCommits, commits, events, mail, localFile, type Imported } from "@/lib/imports";
 import type { Save } from "./work-forms";
@@ -256,6 +257,7 @@ export function Connections({
             connecting an account.
           </p>
         )}
+        {loading && !msg && <PendingRows count={2} />}
         <p role="status">{loading && !msg ? "Fetching updates…" : msg}</p>
         {items.length > 0 && (
           <form
