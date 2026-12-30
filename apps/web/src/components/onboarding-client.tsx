@@ -60,7 +60,7 @@ export function OnboardingClient({
   const [projDesc, setProjDesc] = useState("");
   const [createdProjName, setCreatedProjName] = useState<string | null>(null);
 
-  const advance = async (next: number) => {
+  const advance = async (next: number, tour = false) => {
     setBusy(true);
     setError(null);
     try {
@@ -70,7 +70,7 @@ export function OnboardingClient({
         body: JSON.stringify({ onboardingStep: next }),
       });
       if (!response.ok) throw new Error();
-      if (next === 6 && workspace) router.push("/app/w/" + workspace.id);
+      if (next === 6 && workspace) router.push("/app/w/" + workspace.id + (tour ? "#welcome" : ""));
       else setStep(next);
     } catch {
       setError("Could not save your progress. Try again.");
@@ -377,7 +377,13 @@ export function OnboardingClient({
                 : "Ready for your first project."
             }
           />
-          <PrimaryButton
+          <div className="border border-rule bg-[#eff5eb] p-5">
+            <p className="font-mono text-xs uppercase tracking-wider">Your first minute</p>
+            <h2 className="my-2 text-xl">Find your way around</h2>
+            <p className="mb-4 text-sm">See where to create work, find a decision and review a change before it affects your team.</p>
+            <PrimaryButton disabled={busy} onClick={() => void advance(6,true)}>Start guided tour →</PrimaryButton>
+          </div>
+          <PrimaryButton disabled={busy}
             onClick={() => {
               if (workspace) {
                 void advance(6);

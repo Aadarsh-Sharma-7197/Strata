@@ -3,7 +3,7 @@ import { audioType, maxAudio, transcribe } from "@/lib/meeting-audio";
 import { tracked } from "@/lib/run-ledger";
 import { channelScope, subscribeToken } from "@/lib/realtime";
 import { readPart, root, transport } from "@/lib/revisions";
-import { getMongoDb } from "@strata/db";
+import { assertWorkspaceMember, getMongoDb } from "@strata/db";
 import { aiBudget, limited } from "@/lib/usage";
 import { answer } from "@/lib/answers";
 import { getAuthenticatedUser } from "@/lib/real-auth";
@@ -199,7 +199,7 @@ export async function POST(req: Request, c: Context) {
     }
     const { action, version } = parsed.data;
     const save = () => writeData(workspaceId, user.id, parsed.data.action, parsed.data.version);
-    await access(workspaceId, user.id);
+    await assertWorkspaceMember(workspaceId, user.id);
     const operations = {
       review: "Review schedule",
       message: "Message and delay check",

@@ -804,3 +804,43 @@
 
 .desk button.chart-row{display:grid;position:sticky;left:0;width:162px;height:56px;justify-content:stretch;grid-template-columns:minmax(0,1fr);gap:1px;border-color:var(--rule)}.chart-row b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.desk .board button[draggable=true]{cursor:grab}.desk .board section:has(button:active){outline:1px solid #3765e4}
 .desk .outlook{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}.desk .outlook button{align-items:start;flex-direction:column;padding:18px;border-color:var(--rule);border-top:3px solid #3462eb;overflow-wrap:anywhere}.outlook b{font-size:19px}.outlook span{font-size:13px}.desk .recovery article{border-left:3px solid #3462eb;padding:14px;background:var(--pale);margin-block:10px}.recovery article button{margin-top:12px;display:block}
+/* Signed-in workspace surfaces */
+.desk[data-signed-in] {background:#edf1ef; --rule:#d4ded8}
+.desk[data-signed-in]>aside {background:#15251f;color:#f5faf6;border:0}
+.desk[data-signed-in] nav small {color:#a8beb3;letter-spacing:.12em}
+.desk[data-signed-in] nav button {color:#e0ebe4;border-radius:7px;margin-bottom:2px}
+.desk[data-signed-in] nav button:hover {background:#283e34}
+.desk[data-signed-in] nav button[aria-current=page] {background:#d0fb69;color:#13251c;font-weight:600}
+.desk[data-signed-in] nav button[aria-current=page] svg {color:inherit}
+.desk[data-signed-in] nav button:focus-visible {outline:2px solid #baff45}
+.desk[data-signed-in] main {padding:clamp(16px,3vw,46px)}
+.desk[data-signed-in] .topline {padding-bottom:6px}
+.desk[data-signed-in] .sync-indicator {display:flex;gap:7px;align-items:center;margin-bottom:22px}
+.desk .sync-indicator:before {content:"";height:7px;width:7px;background:#9b661e;border-radius:50%}
+.desk .sync-indicator[data-live=true]:before {background:#008552;box-shadow:0 0 0 4px #d1e9df}
+.desk[data-signed-in] .columns {gap:18px}
+.desk[data-signed-in] .desk-page:not([data-view=Home]),.desk[data-signed-in] .columns>section,.desk[data-signed-in] [data-view=Home]>section,.desk[data-signed-in] .launch-guide {
+  border:1px solid #d2dcd6;border-radius:14px;box-shadow:0 2px 4px #19382908;
+  background:white;padding:clamp(14px,1.7vw,26px);min-width:0
+}
+.desk[data-signed-in] .columns h2,.desk[data-signed-in] [data-view=Home]>section h2 {margin:0 0 14px;display:flex;align-items:center;gap:10px;font-size:22px}
+.desk[data-signed-in] [data-view=Home] section h2:before {content:"";width:5px;height:19px;border-radius:2px;background:var(--accent,#178361)}
+.desk .columns section:nth-child(2){--accent:#e69030}
+.desk .columns section:nth-child(3){--accent:#4672d8}
+.desk .columns section:nth-child(4){--accent:#8855c7}
+.desk[data-signed-in] .launch-guide {background:linear-gradient(112deg,#f4ffdc,#ddf1df);border-color:#bfdbab;margin-bottom:18px}
+.desk .guide-title,.desk .milestones {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.desk .guide-title {justify-content:space-between}
+.desk .launch-guide h2 {margin:4px 0 16px}
+.desk .milestones button {flex:1 1 165px;justify-content:flex-start;background:#ffffffde;border-radius:8px;min-height:52px}
+.desk .milestones b {display:grid;place-items:center;border-radius:50%;background:#e8eeea;width:24px;height:24px}
+.desk .milestones [data-complete=true] b {background:#145840;color:white}
+.desk .launch-guide .actions {margin:14px 0 0}
+.desk[data-signed-in] button:not(.line) {border-radius:7px}
+.desk[data-signed-in] .board>section {background:#eff2f1;border-top:3px solid #85938a;padding:12px;border-radius:8px}
+.desk[data-signed-in] .board>section:nth-child(2){background:#edf3ff;border-color:#4976dd}
+.desk[data-signed-in] .board>section:nth-child(3){background:#fff1ea;border-color:#ce693b}
+.desk[data-signed-in] .board>section:nth-child(4){background:#e5f6ee;border-color:#12805b}
+.desk [data-workspace-tour] .tour-panel {max-height:calc(100dvh - 32px);overflow:auto;border-radius:14px;border-color:#b7c9be;box-shadow:0 20px 60px #0d241c40}
+.desk [data-workspace-tour] {outline:none}
+@media(prefers-reduced-motion:reduce){.desk [data-workspace-tour] *{transition:none!important;animation:none!important}}

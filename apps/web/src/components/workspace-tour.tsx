@@ -31,7 +31,7 @@ export const WORKSPACE_TOUR_STEPS: TourStep[] = [
     accent: "#20E8A2",
     title: "Organized around what you do",
     description:
-      "Personal work sits at the top (Home, My tasks, Inbox, Calendar, AI assistant). Team spaces, risk insights, and management sit cleanly below.",
+      "Open the workspace menu to find your tasks and calendar. Under Team, open Projects to see the board and follow dependencies.",
     selector: '[data-tour="sidebar-nav"]',
   },
   {
@@ -40,7 +40,7 @@ export const WORKSPACE_TOUR_STEPS: TourStep[] = [
     accent: "#3869FA",
     title: "Create projects and tasks fast",
     description:
-      "Start a blank project, pick a launch template, or add tasks directly to your active board without digging through nested menus.",
+      "Choose Create project. Start with a launch template or write a brief, then review the proposed tasks and dates before saving.",
     selector: '[data-tour="quick-actions"]',
     actionHint: "Try creating a task once you finish this tour",
   },
@@ -60,7 +60,7 @@ export const WORKSPACE_TOUR_STEPS: TourStep[] = [
     accent: "#C4FF32",
     title: "AI assistant & human approvals",
     description:
-      "Strata connects chat delays to dependent deadlines and suggests new dates. Nothing changes automatically — an owner or admin reviews and approves every change.",
+      "Link a task in Team chat and write “Delayed by two days”. Open Approvals to compare the proposed dates. An owner or admin decides whether to apply them.",
     selector: '[data-tour="nav-approvals"]',
   },
   {
@@ -99,6 +99,16 @@ export function WorkspaceSpotlightTour({
   const [rect, setRect] = useState<Rect | null>(null);
   const [done, setDone] = useState(false);
 
+  const panel=React.useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(!open)return;
+    const previous=document.activeElement;
+    const root=panel.current;
+    const siblings=Array.from(root?.parentElement?.children??[]).filter((el):el is HTMLElement=>el instanceof HTMLElement&&el!==root&&!el.inert);
+    siblings.forEach(el=>el.inert=true);
+    root?.focus({preventScroll:true});
+    return ()=>{siblings.forEach(el=>el.inert=false);if(previous instanceof HTMLElement)previous.focus({preventScroll:true})};
+  },[open]);
   const step = WORKSPACE_TOUR_STEPS[stepIdx] ?? WORKSPACE_TOUR_STEPS[0]!;
 
   // Resume from localStorage for this workspace
@@ -117,9 +127,13 @@ export function WorkspaceSpotlightTour({
     }
   }, [open, workspaceId]);
 
+  const target=useCallback(()=>{
+    const node=document.querySelector<HTMLElement>(step.selector);
+    return node?.getClientRects().length ? node : document.querySelector<HTMLElement>('[data-tour="menu"]');
+  },[step.selector]);
   const measure = useCallback(() => {
     if (!open || done) return;
-    const el = document.querySelector<HTMLElement>(step.selector);
+    const el = target();
     if (!el) {
       setRect(null);
       return;
@@ -136,12 +150,12 @@ export function WorkspaceSpotlightTour({
       width: Math.min(window.innerWidth - 8, r.width + pad * 2),
       height: Math.min(window.innerHeight - 8, r.height + pad * 2),
     });
-  }, [open, done, step.selector]);
+  }, [open, done, target]);
 
   useLayoutEffect(() => {
     if (!open || done) return;
     if (step.navigateView && onNavigate) onNavigate(step.navigateView);
-    const el = document.querySelector<HTMLElement>(step.selector);
+    const el = target();
     if (el) {
       el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
     }
@@ -154,7 +168,7 @@ export function WorkspaceSpotlightTour({
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [open, done, step, measure, onNavigate]);
+  }, [open, done, step, measure, onNavigate,target]);
 
   // Save progress
   useEffect(() => {
@@ -208,10 +222,12 @@ export function WorkspaceSpotlightTour({
       };
     }
     const width = 360;
-    const preferBelow = rect.top + rect.height + 240 < window.innerHeight;
+    if(rect.left + rect.width + width + 32 < window.innerWidth && rect.height>100)
+      return {position:"fixed",top:Math.max(16,Math.min(rect.top,window.innerHeight-370)),left:rect.left+rect.width+16,width};
+    const preferBelow = rect.top + rect.height + 350 < window.innerHeight;
     const top = preferBelow
-      ? Math.min(window.innerHeight - 250, rect.top + rect.height + 14)
-      : Math.max(16, rect.top - 230);
+      ? Math.min(Math.max(16,window.innerHeight - 350), rect.top + rect.height + 14)
+      : Math.max(16, rect.top - 350);
     const left = Math.min(
       window.innerWidth - width - 16,
       Math.max(16, rect.left + rect.width > window.innerWidth - 20 ? rect.left + rect.width - width : rect.left),
@@ -223,6 +239,15 @@ export function WorkspaceSpotlightTour({
 
   return (
     <div
+      ref={panel} data-workspace-tour="" tabIndex={-1}
+      onKeyDown={e=>{
+        if(e.key!=="Tab")return;
+        const items=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+        const first=items[0],last=items.at(-1);
+        if(e.target===e.currentTarget||(e.shiftKey?e.target===first:e.target===last)){
+          e.preventDefault();(e.shiftKey?last:first)?.focus()
+        }
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="Interactive workspace tour"
@@ -280,7 +305,7 @@ export function WorkspaceSpotlightTour({
       {/* Explanation / Completion Card */}
       <div
         style={done ? { position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "min(440px, calc(100vw - 32px))" } : tooltipStyle}
-        className="z-[81] border border-[#09100E] bg-[#FBFCFA] text-[#09100E] shadow-xl"
+        aria-live="polite" className="tour-panel z-[81] border border-[#09100E] bg-[#FBFCFA] text-[#09100E] shadow-xl"
       >
         {/* Animated top progress bar */}
         <div className="h-[3px] w-full bg-[#D6DFD9]">

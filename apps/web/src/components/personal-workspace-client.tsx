@@ -194,18 +194,19 @@ export function PersonalWorkspaceClient({
     else task(id);
     display(kind);
   }
+  const guideKey = "guide-" + me.id + "-" + w.id;
   function changeGuide(visible: boolean) {
     guideSet(visible);
     try {
-      if (visible) localStorage.removeItem("guide-" + w.id);
-      else localStorage.setItem("guide-" + w.id, "off");
+      if (visible) localStorage.removeItem(guideKey);
+      else localStorage.setItem(guideKey, "off");
     } catch {
       // Browser preferences may restrict storage. Keep the in-memory setting.
     }
   }
   function startTour() {
     try {
-      localStorage.removeItem("strata-tour-step-" + w.id);
+      localStorage.removeItem("strata-tour-step-" + me.id + "-" + w.id);
     } catch {
       // The tour can still run from its first step.
     }
@@ -237,14 +238,19 @@ export function PersonalWorkspaceClient({
       const route = views.find((v) => encodeURIComponent(v) === location.hash.slice(1));
       page(route || "Home");
     };
+    if(location.hash === "#welcome"){
+      history.replaceState(history.state,"",location.pathname + location.search);
+      setTourOpen(true);
+    }
     hash();
     window.addEventListener("hashchange", hash);
     try {
-      guideSet(localStorage.getItem("guide-" + w.id) !== "off");
+      guideSet(localStorage.getItem(guideKey) !== "off");
     } catch {
       guideSet(true);
     }
     const keys = (e: KeyboardEvent) => {
+      if(document.querySelector("[data-workspace-tour]"))return;
       if (e.key === "Escape") toggle(false);
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
@@ -259,7 +265,7 @@ export function PersonalWorkspaceClient({
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("keydown", keys);
     };
-  }, [w.id]);
+  }, [w.id,guideKey]);
   useEffect(() => {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
@@ -507,14 +513,18 @@ export function PersonalWorkspaceClient({
     );
   const sorted = (list: Task[]) =>
     list.slice().sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
+  const milestones = [
+    {label:"Create a project",complete:!!d.projects.length,open:()=>current?go("Projects"):show("Project")},
+    {label:"Add a task",complete:!!d.tasks.length,open:()=>current?show("Task"):show("Project")},
+    {label:"Post an update",complete:!!d.messages.length,open:()=>current?go("Team chat"):show("Project")}
+  ];
+  const completed = milestones.filter(item=>item.complete).length;
   const checklist = (
-    <div className="setup">
-      <small>Getting started</small>
-      <h2>{current ? "Give everyone a next step." : "Start your first project."}</h2>
-      <p>
-        Projects keep your tasks, messages and notes together. Start from scratch or edit a sample
-        launch plan.
-      </p>
+    <div className="setup launch-guide">
+      <div className="guide-title"><small>Getting started · {completed} of 3</small>
+      <button onClick={startTour}>Take a tour</button></div>
+      <h2>{completed===3?"Your team is ready.":current ? "Give everyone a next step." : "Start your first project."}</h2>
+      <div className="milestones">{milestones.map((m,i)=><button key={m.label} onClick={m.open} disabled={i>0&&!current} data-complete={m.complete}><b>{m.complete?"✓":i+1}</b>{m.label}</button>)}</div>
       <div className="actions">
         <button className="primary" onClick={() => (current ? go("Projects") : show("Project"))}>
           {current ? "✓ Open project" : "Create your first project"}
@@ -538,13 +548,7 @@ export function PersonalWorkspaceClient({
           Try a sample
         </button>
         {ai && <button onClick={() => show("Project")}>Plan with AI</button>}
-        <button
-          onClick={() => {
-            startTour();
-          }}
-        >
-          Take a tour
-        </button>
+
         <button
           onClick={() => {
             changeGuide(false);
@@ -679,13 +683,13 @@ export function PersonalWorkspaceClient({
     .sort((a, b) => a.due.localeCompare(b.due));
   let index = 0;
   return (
-    <div className="desk">
+    <div className="desk" data-signed-in="">
       <header>
         <Link href="/" aria-label="Strata home">
           <StrataWordmark size={22} />
         </Link>
         <button
-          className="compact"
+          className="compact" data-tour="menu"
           onClick={() => toggle(!menu)}
           aria-label="Workspace menu"
           aria-expanded={menu}
@@ -790,11 +794,11 @@ export function PersonalWorkspaceClient({
             <button onClick={() => reload.current()}>Retry refresh</button>
           </p>
         ) : (
-          <small>{live ? "Live updates" : "Periodic refresh"}</small>
+          <small className="sync-indicator" data-live={live}>{live ? "Live updates" : "Periodic refresh"}</small>
         )}
         {!modal && error && <p role="alert">{error}</p>}
         {!modal && notice && <p role="status">{notice}</p>}
-        <div className="desk-page" key={view}>
+        <div className="desk-page" data-view={view} key={view}>
           {view === "Home" && guide && checklist}
           {view === "Home" && (
             <div className="columns">
@@ -1483,7 +1487,7 @@ export function PersonalWorkspaceClient({
       </dialog>
       <WorkspaceSpotlightTour
         open={tourOpen}
-        workspaceId={w.id}
+        workspaceId={me.id + "-" + w.id}
         onClose={() => setTourOpen(false)}
         onComplete={() =>
           tell("Interactive tour completed. You can replay it anytime from Help (?).")

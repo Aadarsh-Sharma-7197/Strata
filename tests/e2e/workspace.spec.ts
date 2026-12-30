@@ -81,7 +81,17 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   await page.reload();
   await page.getByPlaceholder("Q1 Launch").fill("Website");
   await click("Create project →");
-  await click("Enter workspace →");
+  await expect(button(page,"Start guided tour →")).toBeVisible();
+  if(info.project.name==="desktop-1440"){
+    await click("Start guided tour →");
+    await expect(page.getByRole("dialog",{name:"Interactive workspace tour"})).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[data-workspace-tour] button:focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(page.getByText("Welcome, Alex.")).toBeVisible();
+    await expect(page.locator("[data-workspace-tour]")).toHaveCount(0);
+  }else await click("Enter workspace →");
   await page.waitForURL("**/app/w/*");
   const home = page.url();
   const peer = await browser.newPage();
