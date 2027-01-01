@@ -1,0 +1,577 @@
+/* The signed-in daily view only. */
+.desk[data-signed-in] main[data-today="true"] {
+  --rule: #d6dfd9;
+  padding-block: 26px 56px;
+  color: var(--ink);
+  .topline {
+    padding-bottom: 0;
+  }
+  .topline > div:first-child {
+    flex: 1 1 300px;
+  }
+  .topline small,
+  .sync-indicator {
+    color: var(--muted);
+  }
+  h1 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 18px;
+    font-size: clamp(35px, 3.4vw, 50px);
+    letter-spacing: -0.055em;
+    line-height: 1.08;
+    margin: 6px 0 0;
+    font-weight: 400;
+  }
+  .daily-welcome {
+    color: var(--muted);
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+  .sync-indicator {
+    margin: 10px 0 18px;
+    font-size: 10px;
+  }
+  button:not(.line) {
+    border-radius: var(--radius-control);
+  }
+  .desk-page {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .desk-page section,
+  .launch-guide,
+  .daily-lead {
+    background: white;
+    box-shadow: none;
+    border-radius: var(--radius-card);
+    border: 1px solid var(--rule);
+    margin: 0;
+    padding: 20px;
+    min-width: 0;
+  }
+  .desk-page section h2,
+  .launch-guide h2 {
+    font-weight: 450;
+    font-size: 20px;
+    letter-spacing: -0.035em;
+    margin: 0 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  h2 svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .daily-lead,
+  .daily-empty {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    background: white;
+    margin: 0 0 18px;
+    padding: 0;
+    border: 1px solid var(--rule);
+    isolation: isolate;
+  }
+  .daily-lead[data-review="true"] {
+    border-left: 4px solid var(--impact);
+  }
+  .daily-copy {
+    padding: 23px 0 23px 25px;
+    min-width: 0;
+  }
+  .daily-copy small {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .daily-copy small span {
+    background: var(--work-tint);
+    color: var(--ink);
+    padding: 5px 8px;
+    border-left: 3px solid var(--work-side);
+  }
+  [data-review="true"] .daily-copy small span {
+    background: var(--impact-tint);
+    color: var(--impact-side);
+    border-color: var(--impact);
+  }
+  .daily-copy h2,
+  .daily-empty h2 {
+    margin: 13px 0 6px;
+    line-height: 1.12;
+    letter-spacing: -0.045em;
+    font-weight: 400;
+    font-size: clamp(24px, 2.15vw, 34px);
+  }
+  .daily-copy p {
+    margin: 0 0 17px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .daily-copy p svg {
+    display: inline;
+    vertical-align: middle;
+  }
+  .daily-copy strong {
+    color: var(--impact);
+  }
+  .daily-links,
+  .daily-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .daily-links button,
+  .daily-footer button {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .daily-links button:not(.primary),
+  .daily-footer button {
+    border: 0;
+    background: transparent;
+  }
+  .daily-links button:not(.primary):hover,
+  .daily-footer button:hover {
+    background: var(--pale);
+  }
+  .daily-path,
+  .daily-art {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 15px clamp(12px, 2.3vw, 40px);
+    isolation: isolate;
+    min-width: 0;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(90deg, white, transparent 35%),
+      repeating-linear-gradient(30deg, transparent 0 32px, var(--pale) 32px 34px),
+      repeating-linear-gradient(-30deg, transparent 0 32px, var(--pale) 32px 34px);
+  }
+  .daily-path button {
+    display: flex;
+    background: transparent;
+    min-width: 0;
+    flex-direction: column;
+    flex: 1;
+    gap: 0;
+    position: relative;
+    border: 0;
+    padding: 0 3px;
+    max-width: 175px;
+    font:
+      12px var(--font-geist-mono),
+      monospace;
+  }
+  .daily-path button:not(:first-child)::before {
+    content: "";
+    position: absolute;
+    width: 100%;
+    background: var(--ink);
+    height: 3px;
+    right: 50%;
+    bottom: calc(41px + 19%);
+    z-index: -1;
+  }
+  .daily-path button svg,
+  .daily-art svg {
+    width: 100%;
+    max-width: 132px;
+    display: block;
+    transition: transform 0.17s var(--ease-panel);
+  }
+  .daily-art svg {
+    width: 31%;
+  }
+  .daily-path b {
+    margin: 6px 0 2px;
+    font-weight: 500;
+  }
+  .daily-path span {
+    font:
+      12px var(--font-geist-sans),
+      sans-serif;
+    color: var(--muted);
+    background: var(--paper);
+  }
+  .daily-path button:hover svg,
+  .daily-path button:focus-visible svg {
+    transform: translateY(-4px);
+  }
+  .daily-path button:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .daily-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.95fr) minmax(285px, 1fr);
+    gap: 18px;
+  }
+  .daily-grid > div {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+  }
+  .daily-heading,
+  .daily-filter,
+  .daily-state,
+  .daily-person {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .daily-heading {
+    justify-content: space-between;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    min-height: 34px;
+  }
+  .daily-heading h2 {
+    margin: 0;
+  }
+  .daily-filter {
+    background: var(--pale);
+    gap: 2px;
+    padding: 3px;
+    border-radius: 4px;
+  }
+  .daily-filter button {
+    background: transparent;
+    min-height: 30px;
+    border: none;
+    font-size: 12px;
+    padding: 4px 10px;
+    color: var(--muted);
+  }
+  .daily-filter button[aria-pressed="true"] {
+    background: var(--ink);
+    color: white;
+  }
+  .daily-grid button:is(.daily-task, .daily-project),
+  .daily-day button {
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    border-top: 1px solid var(--rule);
+    padding: 14px 3px;
+    background: transparent;
+    justify-content: space-between;
+  }
+  .daily-grid button:is(.daily-task, .daily-project):hover,
+  .daily-day button:hover {
+    background: var(--paper);
+  }
+  .daily-task {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) 86px 60px;
+    gap: 10px;
+  }
+  .daily-task > * {
+    min-width: 0;
+  }
+  .daily-name b,
+  .daily-project span {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .daily-name small,
+  .daily-day button small {
+    display: block;
+    margin-top: 5px;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.035em;
+  }
+  .daily-state,
+  .daily-person {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .daily-state svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+  .daily-state[data-state="Doing"] {
+    color: var(--impact);
+  }
+  .daily-state[data-state="Blocked"],
+  .daily-date[data-late="true"] {
+    color: var(--risk);
+  }
+  .daily-date {
+    font-size: 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .daily-footer {
+    justify-content: space-between;
+    border-top: 1px solid var(--rule);
+    padding-top: 9px;
+    margin-bottom: -8px;
+  }
+  .daily-footer button {
+    padding-inline: 5px;
+  }
+  .daily-day > small {
+    display: block;
+    color: var(--impact-side);
+    background: var(--impact-tint);
+    padding: 7px 10px;
+    font-size: 10px;
+  }
+  .daily-day button {
+    border: 0;
+    padding: 12px 10px 17px;
+    line-height: 1.35;
+  }
+  .daily-day button svg {
+    flex: none;
+  }
+  .daily-project {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .daily-project progress {
+    grid-column: 1/-1;
+    width: 100%;
+    accent-color: var(--impact);
+    height: 6px;
+  }
+  .daily-grid .launch-guide {
+    background: var(--brief-tint);
+  }
+  .daily-grid .launch-guide h2 {
+    margin-top: 10px;
+  }
+  .daily-grid .launch-guide .milestones {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .daily-empty .launch-guide {
+    border: 0;
+    padding: clamp(18px, 2vw, 32px);
+  }
+  .daily-empty .launch-guide h2 {
+    margin-bottom: 20px;
+  }
+  .daily-empty .milestones {
+    display: none;
+  }
+  .launch-guide button:disabled {
+    cursor: default;
+  }
+  .desk-page svg {
+    flex-shrink: 0;
+  }
+  @media (max-width: 1210px) {
+    .daily-task {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 6px 14px;
+    }
+    .daily-name {
+      grid-column: 1/3;
+    }
+    .daily-person {
+      grid-row: 2;
+      grid-column: 1;
+    }
+    .daily-state {
+      grid-row: 2;
+      grid-column: 2/4;
+      justify-self: end;
+    }
+    .daily-date {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+  @media (max-width: 1040px) {
+    .daily-grid {
+      grid-template-columns: minmax(0, 1.5fr) minmax(246px, 1fr);
+    }
+    .daily-grid section {
+      padding: 16px;
+    }
+    .daily-copy {
+      padding: 18px;
+    }
+    .daily-path {
+      padding-inline: 6px;
+    }
+  }
+  @media (max-width: 720px) {
+    padding: 18px 14px 44px;
+    .daily-grid,
+    .daily-lead,
+    .daily-empty {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .daily-grid,
+    .daily-grid > div {
+      gap: 12px;
+    }
+    .topline {
+      gap: 6px;
+    }
+    .topline .actions {
+      margin: 5px 0;
+    }
+    .sync-indicator {
+      margin: 4px 0 14px;
+    }
+    .daily-copy {
+      padding: 16px;
+    }
+    .daily-art {
+      display: none;
+    }
+    .daily-path {
+      padding: 5px 8px 12px;
+    }
+    .daily-path button svg {
+      max-width: 92px;
+    }
+    .daily-path span {
+      font-size: 11px;
+    }
+    .daily-filter button {
+      min-height: 38px;
+    }
+    .desk-page button:not(.daily-filter button) {
+      min-height: 44px;
+    }
+    .daily-day button {
+      padding-left: 2px;
+    }
+    .daily-grid > div {
+      display: contents;
+    }
+    .daily-grid > div:first-child > section:first-child {
+      order: -2;
+    }
+    .daily-grid > div:last-child > section:first-child {
+      order: -1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .daily-path button:is(:hover, :focus-visible) svg {
+      transform: none;
+    }
+  }
+}
+
+.desk[data-signed-in] main[data-today="true"] {
+  .daily-grid section h2::before {
+    display: none;
+  }
+  .daily-grid section h2 svg {
+    color: var(--muted);
+  }
+  .daily-grid .launch-guide {
+    background: var(--paper);
+  }
+  .daily-grid .milestones {
+    margin-top: 12px;
+  }
+  .daily-grid .launch-guide .actions {
+    margin-bottom: 0;
+  }
+  .daily-grid .launch-guide button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .daily-empty .launch-guide {
+    align-self: center;
+  }
+  .daily-empty .launch-guide p {
+    max-width: 46ch;
+  }
+  .daily-starters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 16px;
+  }
+  .daily-starters button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    text-align: left;
+    justify-items: start;
+    align-content: start;
+    gap: 12px;
+    border: 1px solid var(--rule);
+    padding: 22px;
+    border-radius: 0;
+  }
+  .daily-starters button > * {
+    grid-column: 1/3;
+  }
+  .daily-starters button svg:first-child {
+    grid-column: 1;
+    align-self: start;
+    background: var(--brief);
+    padding: 9px;
+    width: 40px;
+    height: 40px;
+  }
+  .daily-starters button:nth-child(2) svg:first-child {
+    background: var(--impact-tint);
+    color: var(--impact-side);
+  }
+  .daily-starters button:nth-child(3) svg:first-child {
+    background: var(--decision-tint);
+    color: var(--decision);
+  }
+  .daily-starters button svg:last-child {
+    grid-column: 2;
+    grid-row: 1;
+    width: 18px;
+    transition: transform 0.15s var(--ease-standard);
+  }
+  .daily-starters button b {
+    font-weight: 500;
+    font-size: 19px;
+    letter-spacing: -0.03em;
+  }
+  .daily-starters button span {
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 36ch;
+  }
+  .daily-starters button:hover {
+    border-color: var(--outline);
+    background: var(--paper);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .daily-starters button:hover svg:last-child {
+      transform: translate(2px, -2px);
+    }
+  }
+  @media (max-width: 720px) {
+    .daily-empty .daily-art {
+      display: flex;
+      padding: 5px;
+    }
+    .daily-empty .daily-art svg {
+      max-width: 86px;
+    }
+    .daily-starters button {
+      gap: 8px;
+      padding: 16px;
+    }
+  }
+}

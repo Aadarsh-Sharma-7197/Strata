@@ -26,3 +26,20 @@ body {
 .skip-link:focus {
   left: 8px;
 }
+
+@keyframes strata-assistant-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 0.72;
+    transform: translateY(-0.8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [style*="strata-assistant-pulse"] {
+    animation: none !important;
+  }
+}

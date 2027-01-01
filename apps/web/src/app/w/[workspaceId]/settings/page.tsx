@@ -2,6 +2,7 @@ import { PracticeArchive } from "@/components/lens";
 import Link from "next/link";
 import { getCurrentUserId } from "@/lib/auth";
 import { getStore } from "@strata/db";
+import { humanRole } from "@/lib/ux-copy";
 
 export const metadata = {
   title: "Settings",
@@ -17,26 +18,41 @@ export default async function SettingsIndexPage({
   const store = getStore();
   const ctx = store.getAuthContext(workspaceId, userId);
 
-  const links = [
+  const groups = [
     {
-      href: `/w/${workspaceId}/settings/audit`,
-      title: "Audit Trail",
-      desc: "Immutable log of human, agent, and system actions with outcomes and trace IDs.",
+      heading: "Personal",
+      items: [
+        {
+          href: `/w/${workspaceId}/settings/notifications`,
+          title: "Notifications",
+          desc: "Choose which reminders, mentions, and alerts you want to receive.",
+        },
+      ],
     },
     {
-      href: `/w/${workspaceId}/settings/usage`,
-      title: "Usage & Quotas",
-      desc: "AI mode, atomic daily ceilings (20 global / 5 user), Atlas M0 storage cap, and privacy.",
+      heading: "Connections",
+      items: [
+        {
+          href: `/w/${workspaceId}/settings/integrations`,
+          title: "Connected apps",
+          desc: "See what's connected across GitHub, Google Calendar, and imported files.",
+        },
+      ],
     },
     {
-      href: `/w/${workspaceId}/settings/integrations`,
-      title: "Integrations",
-      desc: "Connection status for GitHub, Google Calendar, and intentional .eml import.",
-    },
-    {
-      href: `/w/${workspaceId}/settings/notifications`,
-      title: "Notification Preferences",
-      desc: "Quiet hours, timezone, and deadline reminder switches.",
+      heading: "Administration",
+      items: [
+        {
+          href: `/w/${workspaceId}/settings/audit`,
+          title: "Activity history",
+          desc: "See who changed dates, posted updates, or approved schedule changes.",
+        },
+        {
+          href: `/w/${workspaceId}/settings/usage`,
+          title: "Usage & privacy",
+          desc: "Review daily AI allowances, storage usage, and privacy settings.",
+        },
+      ],
     },
   ];
 
@@ -44,22 +60,31 @@ export default async function SettingsIndexPage({
     <div className="max-w-[960px] space-y-6">
       <div>
         <span className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
-          Workspace administration · Role: {ctx.workspaceRole}
+          Workspace settings · {humanRole(ctx.workspaceRole)}
         </span>
         <h1 className="mt-1 text-[32px] font-normal tracking-[-0.04em] text-ink">Settings</h1>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {links.map((l) => (
-          <Link
-            key={l.href}
-            href={l.href}
-            className="border border-rule bg-paper p-5 transition-colors hover:border-ink"
-          >
-            <h2 className="text-[18px] font-medium text-ink">{l.title}</h2>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{l.desc}</p>
-            <div className="mt-4 font-mono text-[11px] uppercase text-ink">Open →</div>
-          </Link>
+      <div className="space-y-6">
+        {groups.map((group) => (
+          <section key={group.heading} className="space-y-3">
+            <h2 className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
+              {group.heading}
+            </h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {group.items.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  className="border border-rule bg-paper p-5 transition-colors hover:border-ink"
+                >
+                  <h3 className="text-[18px] font-medium text-ink">{l.title}</h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{l.desc}</p>
+                  <div className="mt-4 font-mono text-[11px] uppercase text-ink">Open →</div>
+                </Link>
+              ))}
+            </div>
+          </section>
         ))}
       </div>
       <PracticeArchive />

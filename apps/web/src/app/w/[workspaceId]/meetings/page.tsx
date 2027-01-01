@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getStore } from "@strata/db";
 import { getCurrentUserId } from "@/lib/auth";
 import { StatusPill } from "@strata/ui";
+import { humanDate } from "@/lib/ux-copy";
 
 export const metadata = {
   title: "Meetings",
@@ -24,13 +25,13 @@ export default async function MeetingsPage({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <span className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
-            Meetings · Paste-first free-tier workflow
+            Notes, decisions & follow-ups
           </span>
           <h1 className="mt-1 text-[32px] font-normal tracking-[-0.04em] text-ink">
-            Meeting library
+            Meetings
           </h1>
         </div>
-        <StatusPill tone="evidence" label="Transcript paste mode" />
+        <StatusPill tone="evidence" label="Notes & transcripts" />
       </div>
 
       <div className="divide-y divide-rule border border-rule bg-paper">
@@ -42,14 +43,14 @@ export default async function MeetingsPage({
           >
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[12px] text-muted">{m.date}</span>
-                <StatusPill tone="work" label={`${m.extractedDecisions.length} decisions`} />
-                <StatusPill tone="impact" label={`${m.actionCandidates.length} actions`} />
+                <span className="font-mono text-[12px] text-muted">{humanDate(m.date)}</span>
+                <StatusPill tone="work" label={`${m.extractedDecisions.length} decision${m.extractedDecisions.length === 1 ? "" : "s"}`} />
+                <StatusPill tone="impact" label={`${m.actionCandidates.length} follow-up${m.actionCandidates.length === 1 ? "" : "s"}`} />
               </div>
               <h2 className="mt-2 text-[19px] font-medium text-ink">{m.title}</h2>
               <p className="mt-1 text-[13px] text-muted">{m.consentNote}</p>
             </div>
-            <span className="font-mono text-[12px] text-ink">Open transcript →</span>
+            <span className="font-mono text-[12px] text-ink">Open notes →</span>
           </Link>
         ))}
       </div>

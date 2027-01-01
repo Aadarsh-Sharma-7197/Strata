@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import type { DependencyEdge, ForecastResult, LocalDate, Task, User } from "@strata/contracts";
 import { formatShortDate, isWorkingDay, listDatesInRange } from "@strata/domain";
 import { PrimaryButton, StatusPill } from "@strata/ui";
+import { humanizeError } from "@/lib/ux-copy";
 
 export function TimelineClient({
   workspaceId,
@@ -53,14 +54,14 @@ export function TimelineClient({
       );
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.error?.message ?? "Could not add dependency.");
+        setError(humanizeError(data?.error?.message, "We couldn't connect these tasks. Make sure they don't depend on each other in a loop.", res.status));
         return;
       }
       setEdges((prev) => [...prev, data.dependency as DependencyEdge]);
       router.refresh();
-      setMessage("Hard dependency added. Graph version incremented.");
-    } catch {
-      setError("Network error while saving dependency.");
+      setMessage("Tasks connected. Future schedule checks will follow this order.");
+    } catch (err) {
+      setError(humanizeError(err, "We couldn't save this connection. Please try again."));
     }
   };
 
@@ -69,13 +70,13 @@ export function TimelineClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.04em] text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3 w-5 border border-ink bg-paper" /> Baseline
+            <span className="inline-block h-3 w-5 border border-dashed border-ink bg-paper" /> Original
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3 w-5 bg-impact" /> Forecast
+            <span className="inline-block h-3 w-5 bg-impact" /> Expected
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="strata-hatch inline-block h-3 w-5" /> Late slip
+            <span className="strata-hatch inline-block h-3 w-5" /> Past deadline
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 bg-[#E9EEEA]" /> Weekend
@@ -84,17 +85,18 @@ export function TimelineClient({
 
         <button
           type="button"
+          aria-pressed={filterAffected}
           onClick={() => setFilterAffected((v) => !v)}
           className={`min-h-[38px] border px-3 font-mono text-[11px] uppercase tracking-[0.04em] ${
             filterAffected ? "border-ink bg-brief text-ink" : "border-outline bg-paper text-ink"
           }`}
         >
-          {filterAffected ? "Showing affected path only" : "Show impact only"}
+          {filterAffected ? "Showing affected tasks only" : "Show affected tasks"}
         </button>
       </div>
 
       {/* Horizontal Scrollable Grid with Frozen Title/Owner Column */}
-      <div className="overflow-x-auto border border-rule bg-paper">
+      <div role="region" aria-label="Timeline" tabIndex={0} className="overflow-x-auto border border-rule bg-paper">
         <div className="min-w-[920px]">
           <div className="grid grid-cols-[148px_repeat(16,minmax(40px,1fr))] md:grid-cols-[260px_repeat(16,minmax(40px,1fr))] border-b border-rule bg-[#F6F8F5] font-mono text-[10px] uppercase text-muted">
             <div className="sticky left-0 z-10 border-r border-rule bg-[#F6F8F5] px-3 py-2.5">
@@ -131,13 +133,14 @@ export function TimelineClient({
               >
                 <div className="sticky left-0 z-10 flex flex-col justify-center border-r border-rule bg-paper px-3 py-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[13px] font-medium text-ink">
+                    <span className="break-words text-[13px] font-medium text-ink">
                       <span className="mr-1.5 font-mono text-[11px] text-muted">{row.taskKey}</span>
                       {row.title}
                     </span>
-                    {!row.affected ? <StatusPill tone="work" label="Safe" /> : null}
+                    {!row.affected ? <StatusPill tone="work" label="On track" /> : null}
                   </div>
-                  <div className="text-[11px] text-muted">{owner}</div>
+                  <div className="text-[12px] text-muted">{owner}</div>
+                  <div className="text-[12px] text-ink">Original {row.committedFinish ? formatShortDate(row.committedFinish) : "Unscheduled"} · Expected {row.forecastFinish ? formatShortDate(row.forecastFinish) : "Unscheduled"}</div>
                 </div>
 
                 {days.map((d) => {
@@ -162,15 +165,15 @@ export function TimelineClient({
                     >
                       {inBase ? (
                         <span
-                          title={`Committed: ${formatShortDate(row.committedFinish)}`}
-                          className={`absolute inset-x-0.5 top-2 h-3 border border-ink bg-paper ${
+                          title={`Original deadline: ${formatShortDate(row.committedFinish)}`}
+                          className={`absolute inset-x-0.5 top-2 h-3 border border-dashed border-ink bg-paper ${
                             row.isMilestone ? "mx-auto w-3 rotate-45" : ""
                           }`}
                         />
                       ) : null}
                       {inFc && work ? (
                         <span
-                          title={`Forecast: ${formatShortDate(row.forecastFinish)}`}
+                          title={`Expected deadline: ${formatShortDate(row.forecastFinish)}`}
                           className={`absolute inset-x-0.5 bottom-2 h-3 ${
                             isLateDay ? "strata-hatch" : row.affected ? "bg-impact" : "bg-work"
                           } ${row.isMilestone ? "mx-auto w-3 rotate-45" : ""}`}
@@ -187,17 +190,14 @@ export function TimelineClient({
 
       {/* Keyboard-Accessible Add Predecessor (with server cycle check!) */}
       <section className="border border-rule bg-paper p-5">
-        <h2 className="text-[16px] font-medium text-ink">
-          Add predecessor dependency (keyboard alternative to drag)
-        </h2>
+        <h2 className="text-[16px] font-medium text-ink">Connect tasks</h2>
         <p className="mt-1 text-[13px] text-muted">
-          Hard finish-to-start links are validated for cycles server-side. Current hard edges:{" "}
-          {edges.length}.
+          Choose which task must finish first. Strata checks that tasks don&apos;t depend on each other in a loop. ({edges.length} connection{edges.length === 1 ? "" : "s"} active.)
         </p>
 
         <form onSubmit={addPredecessor} className="mt-4 flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-[12px] font-mono uppercase text-muted">
-            Predecessor
+            Must finish first
             <select
               value={predId}
               onChange={(e) => setPredId(e.target.value)}
@@ -211,7 +211,7 @@ export function TimelineClient({
             </select>
           </label>
           <label className="flex flex-col gap-1 text-[12px] font-mono uppercase text-muted">
-            Successor
+            Depends on it
             <select
               value={succId}
               onChange={(e) => setSuccId(e.target.value)}
@@ -224,7 +224,7 @@ export function TimelineClient({
               ))}
             </select>
           </label>
-          <PrimaryButton type="submit">Link dependency</PrimaryButton>
+          <PrimaryButton type="submit">Connect tasks</PrimaryButton>
         </form>
 
         {error ? (

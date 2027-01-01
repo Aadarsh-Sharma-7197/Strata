@@ -9,6 +9,10 @@ import "./globals.css";
 import "./craft.css";
 import "./scenes.css";
 import "./product.css";
+import "./today.css";
+import "./clarity.css";
+import "./studio.css";
+import "./intelligence.css";
 
 export const metadata: Metadata = {
   title: {

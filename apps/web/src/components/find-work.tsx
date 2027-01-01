@@ -1,4 +1,5 @@
 "use client";
+import { Quiet } from "./workspace-kit";
 import { PendingRows } from "./workspace-loading";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { rank, duplicates, records, type RecordText } from "@/lib/retrieval";
@@ -47,6 +48,7 @@ export function FindWork({
   owner: boolean;
   members: { id: string; name: string }[];
 }) {
+  const [failed, setFailed] = useState(false);
   const [looking, setLooking] = useState(false);
   const [extra, set] = useState<RecordText[]>([]),
     [vectors, enable] = useState(false),
@@ -86,6 +88,7 @@ export function FindWork({
   ];
   async function find(op: string, signal?: AbortSignal) {
     const current = ++request.current;
+    setFailed(false);
     setLooking(op === "lookup");
     try {
       const r = await fetch(url.replace(/board$/, "search"), {
@@ -103,14 +106,15 @@ export function FindWork({
       show(
         data.message ||
           (op === "semantic"
-            ? "Semantic matches from " +
-              data.indexed +
-              " indexed records, followed by text matches."
+            ? "Showing closest meaning matches first, followed by keyword matches."
             : "") ||
-          (op === "vector" ? "Vector matches first, followed by local results." : ""),
+          (op === "vector" ? "Showing deeper AI matches first, followed by local results." : ""),
       );
     } catch (e) {
-      if (!signal?.aborted && current === request.current) show((e as Error).message);
+      if (!signal?.aborted && current === request.current) {
+        setFailed(true);
+        show(e instanceof SyntaxError || e instanceof TypeError ? "We couldn't reach search right now. Local results are still available." : (e as Error).message);
+      }
     } finally {
       if (current === request.current) setLooking(false);
     }
@@ -118,6 +122,7 @@ export function FindWork({
   useEffect(() => {
     const controller = new AbortController();
     const start = request.current;
+    setFailed(false);
     setLooking(true);
     set([]);
     show("");
@@ -185,14 +190,15 @@ export function FindWork({
               wait(false);
             }}
           >
-            Rebuild search index
+            Refresh search index
           </button>
         )}
         {vectors && (
           <>
             <p>
-              Optional vector search sends your query to Gemini. Indexing sends up to four workspace
-              excerpts per click. Google may use free-tier inputs to improve products.
+              Deeper meaning search shares your question with Google&apos;s AI service. Preparing
+              search shares up to four workspace excerpts per click. Google may use free-tier inputs
+              to improve its products.
             </p>
             <button
               disabled={busy}
@@ -202,7 +208,7 @@ export function FindWork({
                 wait(false);
               }}
             >
-              Send query to Gemini
+              Search with AI
             </button>
             {owner && (
               <button
@@ -213,21 +219,22 @@ export function FindWork({
                   wait(false);
                 }}
               >
-                Send next batch for indexing
+                Prepare next batch for AI search
               </button>
             )}
           </>
         )}
       </details>
-      <p role="status" className={busy || looking ? "working-label" : undefined}>{busy ? "Working…" : looking && !results.length ? "Searching…" : message}</p>
+      <p role={failed ? "alert" : "status"} className={busy || looking ? "working-label" : undefined}>{busy ? "Working…" : looking && !results.length ? "Searching…" : message}</p>
+      {failed && <button disabled={busy || looking} onClick={() => void find("lookup")}>Retry lookup</button>}
       {results.length ? (
         results.map((r) => (
           <button key={r.id} className="line" onClick={() => source(r.id)}>
-            {r.title} · {r.body.slice(0, 100)}
+            <span><strong>{r.title} →</strong><small>{r.body.slice(0, 100)}</small></span>
           </button>
         ))
       ) : (
-        busy || looking ? <PendingRows /> : <p>No matching records. Try a shorter phrase.</p>
+        busy || looking ? <PendingRows /> : failed ? null : <Quiet scene="search">No matching records. Try a shorter phrase.</Quiet>
       )}
     </>
   );

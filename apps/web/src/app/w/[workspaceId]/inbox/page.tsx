@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getStore } from "@strata/db";
 import { getCurrentUserId } from "@/lib/auth";
 import { EmptyState, StatusPill } from "@strata/ui";
+import { humanNotificationKind, humanNotificationState } from "@/lib/ux-copy";
 
 export const metadata = {
   title: "Inbox",
@@ -20,10 +21,10 @@ export default async function InboxPage({ params }: { params: Promise<{ workspac
     <div className="max-w-[960px] space-y-6">
       <div>
         <span className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
-          Inbox · Grouped incidents & approvals
+          Updates & decisions needing you
         </span>
         <h1 className="mt-1 text-[32px] font-normal tracking-[-0.04em] text-ink">
-          Notifications & pending reviews
+          Inbox
         </h1>
       </div>
 
@@ -36,7 +37,7 @@ export default async function InboxPage({ params }: { params: Promise<{ workspac
             {proposals.map((p) => (
               <Link
                 key={p.id}
-                href={`/w/${workspaceId}/projects/${p.projectId}/impact/${p.signalId ?? "sig-gc-api-delay"}`}
+                href={p.signalId ? `/w/${workspaceId}/projects/${p.projectId}/impact/${p.signalId}` : `/w/${workspaceId}/approvals/${p.id}`}
                 className="flex flex-col justify-between gap-2 border-l-4 border-decision px-4 py-4 hover:bg-[#F3F7F2] sm:flex-row sm:items-center"
               >
                 <div>
@@ -60,8 +61,8 @@ export default async function InboxPage({ params }: { params: Promise<{ workspac
         {notifications.length === 0 ? (
           <div className="p-4">
             <EmptyState
-              title="No notifications"
-              description="Marking a risk read never resolves it. Active incidents appear here until reviewed."
+              title="You're all caught up"
+              description="New mentions, schedule alerts, and approvals will appear here."
             />
           </div>
         ) : (
@@ -77,7 +78,7 @@ export default async function InboxPage({ params }: { params: Promise<{ workspac
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[15px] font-medium text-ink">{n.title}</span>
-                  <StatusPill tone={n.kind === "risk" ? "risk" : "evidence"} label={n.state} />
+                  <StatusPill tone={n.kind === "risk" ? "risk" : "evidence"} label={humanNotificationState(n.state)} />
                 </div>
                 <p className="mt-1 text-[13px] text-muted">{n.summary}</p>
               </Link>
@@ -93,7 +94,7 @@ export default async function InboxPage({ params }: { params: Promise<{ workspac
         rows={[...new Set(notifications.map((n) => n.kind))].map((kind) => {
           const group = notifications.filter((n) => n.kind === kind);
           return {
-            name: kind,
+            name: humanNotificationKind(kind),
             value: group.length,
             detail: group[0]!.summary,
             link: group[0]!.href,

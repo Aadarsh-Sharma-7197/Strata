@@ -5,6 +5,8 @@ import { getCurrentUserId } from "@/lib/auth";
 import { formatShortDate } from "@strata/domain";
 import { ProjectTabs } from "@/components/project-tabs";
 import { StatusPill } from "@strata/ui";
+import { humanTaskStatus } from "@/lib/ux-copy";
+import { AskAssistantButton } from "@/components/assistant-provider";
 
 export default async function TaskDetailPage({
   params,
@@ -40,6 +42,8 @@ export default async function TaskDetailPage({
         workspaceId={workspaceId}
         projectId={projectId}
         projectName={project.name}
+        timezone={project.calendar.timezone}
+        signalId={store.listProposals(ctx,projectId).find(p=>p.status==="awaiting_review" && p.signalId)?.signalId}
         targetReleaseDate={formatShortDate(project.targetReleaseDate)}
       />
 
@@ -47,19 +51,22 @@ export default async function TaskDetailPage({
         href={`/w/${workspaceId}/projects/${projectId}/work`}
         className="mb-4 inline-block font-mono text-[12px] uppercase tracking-[0.04em] text-muted hover:text-ink"
       >
-        ← Back to work
+        ← Back to tasks
       </Link>
 
       <article className="border border-rule bg-paper p-6">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[12px] uppercase text-muted">{task.taskKey}</span>
-          <StatusPill tone="work" label={task.status} />
-          {task.baselineProtected ? <StatusPill tone="decision" label="Baseline protected" /> : null}
+          <StatusPill tone="work" label={humanTaskStatus(task.status)} />
+          {task.baselineProtected ? <StatusPill tone="decision" label="Protected deadline" /> : null}
           {task.blockedReason ? <StatusPill tone="risk" label={task.blockedReason} /> : null}
-          <span className="font-mono text-[11px] text-muted">v{task.version}</span>
         </div>
 
         <h2 className="mt-3 text-[28px] font-normal tracking-[-0.03em] text-ink">{task.title}</h2>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <AskAssistantButton prompt="Explain this task and what depends on it" label="Explain this task" />
+          <AskAssistantButton prompt="Break this task into smaller tasks" label="Suggest steps" />
+        </div>
         <p className="mt-2 max-w-[65ch] text-[15px] leading-relaxed text-muted">{task.description}</p>
 
         <dl className="mt-6 grid grid-cols-2 gap-4 border-y border-rule py-4 sm:grid-cols-4">
@@ -70,7 +77,7 @@ export default async function TaskDetailPage({
             </dd>
           </div>
           <div>
-            <dt className="font-mono text-[11px] uppercase text-muted">Committed finish</dt>
+            <dt className="font-mono text-[11px] uppercase text-muted">Original deadline</dt>
             <dd className="mt-1 font-mono text-[14px] tabular-nums text-ink">
               {formatShortDate(task.committedFinish)}
             </dd>
@@ -102,9 +109,9 @@ export default async function TaskDetailPage({
 
         <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="border border-rule p-4">
-            <h3 className="font-mono text-[11px] uppercase text-muted">Hard predecessors</h3>
+            <h3 className="font-mono text-[11px] uppercase text-muted">Must finish first</h3>
             {preds.length === 0 ? (
-              <p className="mt-2 text-[13px] text-muted">None (independent track)</p>
+              <p className="mt-2 text-[13px] text-muted">No earlier tasks required</p>
             ) : (
               <ul className="mt-2 space-y-1 text-[14px]">
                 {preds.map((p) => (
@@ -118,7 +125,7 @@ export default async function TaskDetailPage({
             )}
           </div>
           <div className="border border-rule p-4">
-            <h3 className="font-mono text-[11px] uppercase text-muted">Dependents</h3>
+            <h3 className="font-mono text-[11px] uppercase text-muted">Waiting on this task</h3>
             {succs.length === 0 ? (
               <p className="mt-2 text-[13px] text-muted">None</p>
             ) : (

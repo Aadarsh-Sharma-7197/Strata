@@ -9,6 +9,7 @@ import {
   BookOpen,
   Calendar,
   FolderKanban,
+  HelpCircle,
   Home,
   Inbox,
   Menu,
@@ -24,6 +25,9 @@ import {
   StatusPill,
   StrataMark,
 } from "@strata/ui";
+import { humanResourceType } from "@/lib/ux-copy";
+import { AssistantProvider } from "./assistant-provider";
+import { AssistantPanel, AssistantTrigger } from "./assistant-panel";
 
 interface SearchHit {
   id: string;
@@ -47,6 +51,7 @@ interface SearchPayload {
 
 export function WorkspaceShell({
   workspaceId,
+  projects,
   workspaceName,
   userName,
   userInitials,
@@ -56,6 +61,7 @@ export function WorkspaceShell({
   children,
 }: {
   workspaceId: string;
+  projects: { id: string; name: string }[];
   workspaceName: string;
   userName: string;
   userInitials: string;
@@ -74,21 +80,38 @@ export function WorkspaceShell({
   const [error, fail] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const navItems = [
-    { href: `/w/${workspaceId}/today`, label: "Today", icon: Home },
-    { href: `/w/${workspaceId}/inbox`, label: "Inbox", icon: Inbox, badge: unreadCount },
-    { href: `/w/${workspaceId}/projects`, label: "Projects", icon: FolderKanban },
-    { href: `/w/${workspaceId}/meetings`, label: "Meetings", icon: Calendar },
-    { href: `/w/${workspaceId}/docs`, label: "Docs", icon: BookOpen },
-    { href: `/w/${workspaceId}/health`, label: "Health", icon: Activity },
-    { href: `/w/${workspaceId}/settings`, label: "Settings", icon: Settings },
+  const navGroups = [
+    {
+      label: "Main",
+      items: [
+        { href: `/w/${workspaceId}/today`, label: "Today", icon: Home },
+        { href: `/w/${workspaceId}/inbox`, label: "Inbox", icon: Inbox, badge: unreadCount },
+        { href: `/w/${workspaceId}/projects`, label: "Projects", icon: FolderKanban },
+      ],
+    },
+    {
+      label: "Workspace",
+      items: [
+        { href: `/w/${workspaceId}/meetings`, label: "Meetings", icon: Calendar },
+        { href: `/w/${workspaceId}/docs`, label: "Documents", icon: BookOpen },
+      ],
+    },
+    {
+      label: "Insights",
+      items: [{ href: `/w/${workspaceId}/health`, label: "Project health", icon: Activity }],
+    },
   ];
+  const bottomNavItems = [
+    { href: `/w/${workspaceId}/settings`, label: "Settings", icon: Settings },
+    { href: `/tour`, label: "Help & tour", icon: HelpCircle },
+  ];
+  const navItems = [...navGroups.flatMap((g) => g.items), ...bottomNavItems];
 
   // Global Ctrl/Cmd+K shortcut
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setDrawerOpen(false);
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setDrawerOpen(false);
         setSearchOpen(true);
@@ -168,7 +191,8 @@ export function WorkspaceShell({
   }, [query, searchOpen, workspaceId]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-paper text-ink">
+    <AssistantProvider workspaceId={workspaceId} userName={userName}>
+    <div className="signed-shell flex min-h-screen flex-col bg-paper text-ink">
       {/* Persistent 56px Top Bar */}
       <header className="sticky top-0 z-30 flex h-[56px] items-center justify-between gap-3 border-b border-rule bg-paper px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -187,12 +211,13 @@ export function WorkspaceShell({
             {workspaceName}
           </span>
           <span className="hidden sm:inline-flex">
-            <StatusPill tone="evidence" label="Local test data" />
+            <StatusPill tone="evidence" label="Sample workspace" />
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           <SearchExpandTrigger onOpen={() => setSearchOpen(true)} />
+          <AssistantTrigger />
           <Link
             href={`/w/${workspaceId}/inbox`}
             aria-label={`Inbox (${unreadCount} unread)`}
@@ -207,7 +232,7 @@ export function WorkspaceShell({
           </Link>
           <Link
             href="/signin"
-            title={`${userName} · ${userRoleLabel} (switch identity)`}
+            title={`${userName} · ${userRoleLabel} (switch account)`}
             className="inline-flex items-center gap-2 border border-rule bg-paper px-2 py-1 hover:border-outline"
           >
             <AvatarCircle initials={userInitials} color={userColor} size={24} title={userName} />
@@ -224,54 +249,78 @@ export function WorkspaceShell({
           aria-label="Workspace navigation"
           className="hidden w-[224px] shrink-0 flex-col border-r border-rule bg-[#F6F8F5] lg:flex"
         >
-          <nav className="flex-1 space-y-0.5 p-3">
-            {navItems.map((item) => {
+          <nav className="flex-1 space-y-4 p-3">
+            {navGroups.map((group) => (
+              <div key={group.label} className="space-y-0.5">
+                <div className="px-2.5 pb-1 font-mono text-[10px] uppercase tracking-[0.05em] text-muted">
+                  {group.label}
+                </div>
+                {group.items.map((item) => {
+                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      aria-current={active ? "page" : undefined}
+                      href={item.href}
+                      className={`flex min-h-[38px] items-center justify-between px-2.5 text-[14px] transition-colors ${
+                        active
+                          ? "border-l-[3px] border-ink bg-brief font-medium text-ink"
+                          : "border-l-[3px] border-transparent text-muted hover:bg-[#EAF0E8] hover:text-ink"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {item.label}
+                      </span>
+                      {"badge" in item && item.badge && item.badge > 0 ? (
+                        <span className="font-mono text-[11px] text-risk">{item.badge}</span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+
+            {projects.length > 0 && (
+              <div className="pt-2">
+                <div className="px-2.5 pb-1 font-mono text-[10px] uppercase tracking-[0.05em] text-muted">
+                  Your projects
+                </div>
+                {projects.slice(0, 5).map((p) => (
+                  <Link
+                    className="flex items-center gap-2 px-2.5 py-2 text-sm text-ink hover:bg-white"
+                    href={`/w/${workspaceId}/projects/${p.id}`}
+                    key={p.id}
+                  >
+                    <span className="initial">{p.name.slice(0, 1)}</span>
+                    <span className="truncate">{p.name}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </nav>
+
+          <div className="space-y-0.5 border-t border-rule p-3">
+            {bottomNavItems.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
+                  aria-current={active ? "page" : undefined}
                   href={item.href}
-                  className={`flex min-h-[38px] items-center justify-between px-2.5 text-[14px] transition-colors ${
+                  className={`flex min-h-[36px] items-center gap-2.5 px-2.5 text-[14px] transition-colors ${
                     active
                       ? "border-l-[3px] border-ink bg-brief font-medium text-ink"
                       : "border-l-[3px] border-transparent text-muted hover:bg-[#EAF0E8] hover:text-ink"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    {item.label}
-                  </span>
-                  {item.badge && item.badge > 0 ? (
-                    <span className="font-mono text-[11px] text-risk">{item.badge}</span>
-                  ) : null}
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {item.label}
                 </Link>
               );
             })}
-
-            {workspaceId === "ws-strata-demo" && (
-              <div className="pt-5">
-                <div className="px-2.5 pb-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
-                  Pinned project
-                </div>
-                <Link
-                  href={`/w/${workspaceId}/projects/proj-guest-checkout`}
-                  className={`flex min-h-[36px] items-center gap-2 px-2.5 text-[13px] ${
-                    pathname.includes("proj-guest-checkout")
-                      ? "bg-ink font-medium text-white"
-                      : "text-ink hover:bg-[#EAF0E8]"
-                  }`}
-                >
-                  <span className="h-2 w-2 shrink-0 bg-impact" />
-                  <span className="truncate">Guest Checkout</span>
-                </Link>
-              </div>
-            )}
-          </nav>
-
-          <div className="border-t border-rule p-3 font-mono text-[10px] uppercase tracking-[0.045em] text-muted">
-            <div>Mode: local_dev</div>
-            <div className="mt-0.5">AI: Fixture replay</div>
           </div>
         </aside>
 
@@ -302,6 +351,11 @@ export function WorkspaceShell({
                     <Link
                       key={item.href}
                       href={item.href}
+                      aria-current={
+                        pathname === item.href || pathname.startsWith(item.href + "/")
+                          ? "page"
+                          : undefined
+                      }
                       onClick={() => setDrawerOpen(false)}
                       className="flex min-h-[44px] items-center gap-3 px-2 text-[15px] text-ink hover:bg-[#EEF3EC]"
                     >
@@ -336,6 +390,7 @@ export function WorkspaceShell({
       >
         <Link
           href={`/w/${workspaceId}/today`}
+          aria-current={pathname.startsWith(`/w/${workspaceId}/today`) ? "page" : undefined}
           className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] text-ink"
         >
           <Home className="h-4 w-4" />
@@ -343,6 +398,7 @@ export function WorkspaceShell({
         </Link>
         <Link
           href={`/w/${workspaceId}/projects`}
+          aria-current={pathname.startsWith(`/w/${workspaceId}/projects`) ? "page" : undefined}
           className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] text-ink"
         >
           <FolderKanban className="h-4 w-4" />
@@ -350,6 +406,7 @@ export function WorkspaceShell({
         </Link>
         <Link
           href={`/w/${workspaceId}/inbox`}
+          aria-current={pathname.startsWith(`/w/${workspaceId}/inbox`) ? "page" : undefined}
           className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] text-ink"
         >
           <Inbox className="h-4 w-4" />
@@ -387,7 +444,7 @@ export function WorkspaceShell({
                 placeholder='Search tasks, decisions, messages (try "Why did checkout move?")'
                 className="w-full bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none"
               />
-              <StatusPill tone="neutral" label="Text only" />
+              <StatusPill tone="neutral" label="Instant search" className="shrink-0 whitespace-nowrap" />
               <button
                 type="button"
                 aria-label="Close search"
@@ -421,17 +478,20 @@ export function WorkspaceShell({
                 </div>
               ) : searching ? (
                 <div role="status" className="space-y-3">
-                  <span className="sr-only">Searching authorized records…</span>
+                  <span className="sr-only">Searching your workspace…</span>
                   <SkeletonBlock />
                   <SkeletonBlock className="w-2/3 h-5" />
                 </div>
               ) : error ? (
-                <p role="alert">Search unavailable. Try again shortly.</p>
+                <p role="alert">We couldn&apos;t search right now. Please try again in a moment.</p>
               ) : searchData ? (
                 <div className="space-y-4 result-in">
                   <div className="border-l-[3px] border-impact bg-impact-tint p-3">
                     <div className="font-mono text-[10px] uppercase tracking-[0.045em] text-impact">
-                      Evidence-grounded answer · {searchData.tookMs}ms · {searchData.modeLabel}
+                      Answer from your workspace
+                      {searchData.citedAnswer.citations.length > 0
+                        ? ` · ${searchData.citedAnswer.citations.length} source${searchData.citedAnswer.citations.length === 1 ? "" : "s"}`
+                        : ""}
                     </div>
                     <p className="mt-1 text-[14px] text-ink">{searchData.citedAnswer.text}</p>
                     {searchData.citedAnswer.citations.length > 0 ? (
@@ -454,7 +514,9 @@ export function WorkspaceShell({
                   </div>
 
                   {searchData.results.length === 0 ? (
-                    <p className="text-[14px] text-muted">No matching permitted results.</p>
+                    <p className="text-[14px] text-muted">
+                      No matching results. Try another keyword or a shorter phrase.
+                    </p>
                   ) : (
                     <div className="divide-y divide-rule border border-rule">
                       {searchData.results.map((r) => (
@@ -470,7 +532,7 @@ export function WorkspaceShell({
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[14px] font-medium text-ink">{r.title}</span>
                             <span className="font-mono text-[10px] uppercase text-muted">
-                              {r.resourceType}
+                              {humanResourceType(r.resourceType)}
                             </span>
                           </div>
                           <p className="mt-0.5 line-clamp-1 text-[12px] text-muted">{r.excerpt}</p>
@@ -484,6 +546,8 @@ export function WorkspaceShell({
           </div>
         </div>
       ) : null}
+      <AssistantPanel />
     </div>
+    </AssistantProvider>
   );
 }

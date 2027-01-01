@@ -2,9 +2,10 @@ import Link from "next/link";
 import { getStore } from "@strata/db";
 import { getCurrentUserId } from "@/lib/auth";
 import { StatusPill } from "@strata/ui";
+import { humanOperation, humanOutcome, humanTimestamp } from "@/lib/ux-copy";
 
 export const metadata = {
-  title: "Audit Trail",
+  title: "Activity History",
 };
 
 export default async function AuditSettingsPage({
@@ -17,6 +18,12 @@ export default async function AuditSettingsPage({
   const store = getStore();
   const ctx = store.getAuthContext(workspaceId, userId);
   const events = store.listAudit(ctx);
+  const users = store.listUsersInWorkspace(ctx);
+  const actorLabel = (actorType: string, actorId: string) => {
+    if (actorType === "system") return "Strata";
+    if (actorType === "agent") return "Strata AI";
+    return users.find((u) => u.id === actorId)?.name ?? "Team member";
+  };
 
   return (
     <div className="max-w-[1160px] space-y-5">
@@ -24,36 +31,34 @@ export default async function AuditSettingsPage({
         ← Back to settings
       </Link>
       <div>
-        <span className="font-mono text-[11px] uppercase text-muted">Append-only authorized log</span>
-        <h1 className="mt-1 text-[30px] font-normal tracking-[-0.035em] text-ink">Audit trail</h1>
+        <span className="font-mono text-[11px] uppercase text-muted">Full record of workspace updates</span>
+        <h1 className="mt-1 text-[30px] font-normal tracking-[-0.035em] text-ink">Activity history</h1>
       </div>
 
-      <div className="overflow-x-auto border border-rule bg-paper">
+      <div role="region" aria-label="Activity history" tabIndex={0} className="overflow-x-auto border border-rule bg-paper">
         <table className="w-full border-collapse text-left text-[13px]">
           <thead className="border-b border-rule bg-[#F6F8F5] font-mono text-[11px] uppercase text-muted">
             <tr>
-              <th className="px-4 py-3">Time</th>
-              <th className="px-4 py-3">Actor</th>
-              <th className="px-4 py-3">Operation</th>
-              <th className="px-4 py-3">Outcome</th>
-              <th className="px-4 py-3">Summary</th>
-              <th className="px-4 py-3">Trace</th>
+              <th className="px-4 py-3">When</th>
+              <th className="px-4 py-3">Who</th>
+              <th className="px-4 py-3">Action</th>
+              <th className="px-4 py-3">Result</th>
+              <th className="px-4 py-3">Details</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-rule">
             {events.map((e) => (
               <tr key={e.id}>
-                <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-muted">{e.createdAt.slice(0, 19).replace("T", " ")}</td>
-                <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px]">{e.actorType}:{e.actorId}</td>
-                <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">{e.operation}</td>
+                <td className="whitespace-nowrap px-4 py-3 text-[12px] text-muted">{humanTimestamp(e.createdAt)}</td>
+                <td className="whitespace-nowrap px-4 py-3 text-[13px] font-medium text-ink">{actorLabel(e.actorType, e.actorId)}</td>
+                <td className="whitespace-nowrap px-4 py-3 font-medium text-ink">{humanOperation(e.operation)}</td>
                 <td className="whitespace-nowrap px-4 py-3">
                   <StatusPill
                     tone={e.outcome === "applied" ? "work" : e.outcome === "denied" || e.outcome === "failed" ? "risk" : "neutral"}
-                    label={e.outcome}
+                    label={humanOutcome(e.outcome)}
                   />
                 </td>
                 <td className="px-4 py-3 text-muted">{e.summary}</td>
-                <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-muted">{e.traceId}</td>
               </tr>
             ))}
           </tbody>

@@ -10,7 +10,8 @@ export function ScrollEngine() {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     let scroll: Lenis | undefined;
     let observer: IntersectionObserver | undefined;
-    const targets = document.querySelectorAll<HTMLElement>(
+    const signed = /^\/(app|w|onboarding|invite|signin|signup|verify-email|forgot-password|reset-password|confirm)(?:\/|$)/.test(pathname);
+    const targets = signed ? [] : document.querySelectorAll<HTMLElement>(
       "main > section, main > div > section, [data-reveal]",
     );
     // Animate without writing class or style attributes into a hydrating subtree.

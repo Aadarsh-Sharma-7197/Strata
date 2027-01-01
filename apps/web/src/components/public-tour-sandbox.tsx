@@ -331,7 +331,7 @@ export function PublicTourSandbox() {
                 ))}
               </div>
               <p className="text-[13px] text-muted">
-                Notice how <strong>Marketing copy</strong> and <strong>Rollback notes</strong> stay unchanged. Calculated live by <code className="font-mono text-[12px]">@strata/domain</code>.
+                Notice how <strong>Marketing copy</strong> and <strong>Rollback notes</strong> stay unchanged. Calculated automatically from connected tasks.
               </p>
             </div>
           ) : null}

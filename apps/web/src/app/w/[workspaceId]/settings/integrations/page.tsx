@@ -2,9 +2,10 @@ import Link from "next/link";
 import { getStore } from "@strata/db";
 import { getCurrentUserId } from "@/lib/auth";
 import { StatusPill } from "@strata/ui";
+import { humanDate, humanIntegrationStatus, humanScope } from "@/lib/ux-copy";
 
 export const metadata = {
-  title: "Integrations",
+  title: "Connected Apps",
 };
 
 const TINTS: Record<string, string> = {
@@ -30,8 +31,8 @@ export default async function IntegrationsPage({
         ← Back to settings
       </Link>
       <div>
-        <span className="font-mono text-[11px] uppercase text-muted">Connected work · Sample fixtures</span>
-        <h1 className="mt-1 text-[30px] font-normal tracking-[-0.035em] text-ink">Integrations directory</h1>
+        <span className="font-mono text-[11px] uppercase text-muted">External tools · Sample connections</span>
+        <h1 className="mt-1 text-[30px] font-normal tracking-[-0.035em] text-ink">Connected apps</h1>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -40,22 +41,22 @@ export default async function IntegrationsPage({
             <div>
               <div className="flex items-center justify-between gap-2">
                 <StatusPill
-                  tone={int.status === "connected_sample" ? "ink" : "neutral"}
-                  label={int.status === "connected_sample" ? "Imported sample" : int.status}
+                  tone={int.status === "connected_sample" || int.status === "connected_live" ? "ink" : "neutral"}
+                  label={humanIntegrationStatus(int.status)}
                 />
-                <span className="font-mono text-[11px] tabular-nums text-muted">{int.importedCount} items</span>
+                <span className="font-mono text-[11px] tabular-nums text-muted">{int.importedCount} item{int.importedCount === 1 ? "" : "s"}</span>
               </div>
               <h2 className="mt-4 text-[19px] font-medium text-ink">{int.name}</h2>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {int.scopes.map((s) => (
-                  <span key={s} className="border border-ink/15 bg-paper px-1.5 py-0.5 font-mono text-[10px] text-ink">
-                    {s}
+                  <span key={s} className="border border-ink/15 bg-paper px-1.5 py-0.5 text-[11px] text-ink">
+                    {humanScope(s)}
                   </span>
                 ))}
               </div>
             </div>
-            <div className="mt-5 border-t border-ink/15 pt-3 font-mono text-[11px] text-muted">
-              Last sync: {int.lastSyncAt ? int.lastSyncAt.slice(0, 10) : "Never"}
+            <div className="mt-5 border-t border-ink/15 pt-3 text-[12px] text-muted">
+              Last updated: {int.lastSyncAt ? humanDate(int.lastSyncAt) : "Not synced yet"}
             </div>
           </div>
         ))}

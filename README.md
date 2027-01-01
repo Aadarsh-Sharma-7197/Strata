@@ -48,3 +48,7 @@ Treat the rest of the product as connected ways to supply or inspect evidence. A
 - Review the proposed styling, interaction study and screen plans before preparing the Antigravity prompt. Branding remains open.
 
 This is a proposed design for an empty workspace. No application, benchmarks, live integrations or user-study results are represented as complete.
+
+## Ask Strata
+
+See the [signed-in assistant guide](ASSISTANT.md) for the architecture, approval safeguards, sample workflow and verification limits.

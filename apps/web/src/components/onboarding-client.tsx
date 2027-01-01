@@ -1,5 +1,6 @@
 "use client";
 
+import { District } from "./workspace-kit";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PublicAuthUser, UserWorkspaceSummary } from "@strata/db";
@@ -14,6 +15,19 @@ const ROLES = [
   "Team lead",
   "Student",
   "Other",
+];
+
+const TIMEZONE_OPTIONS = [
+  { value: "America/New_York", label: "Eastern Time (US & Canada)" },
+  { value: "America/Chicago", label: "Central Time (US & Canada)" },
+  { value: "America/Denver", label: "Mountain Time (US & Canada)" },
+  { value: "America/Los_Angeles", label: "Pacific Time (US & Canada)" },
+  { value: "Europe/London", label: "London Time" },
+  { value: "Europe/Berlin", label: "Central European Time" },
+  { value: "Asia/Kolkata", label: "India Standard Time" },
+  { value: "Asia/Singapore", label: "Singapore Time" },
+  { value: "Asia/Tokyo", label: "Japan Time" },
+  { value: "UTC", label: "Coordinated Universal Time (UTC)" },
 ];
 
 const STEP_LAYERS: Record<number, AuthStackLayer> = {
@@ -242,12 +256,21 @@ export function OnboardingClient({
             </select>
           </label>
           <label className="block">
-            <span className="font-mono text-[11px] uppercase text-muted">Timezone</span>
-            <input
+            <span className="font-mono text-[11px] uppercase text-muted">Your time zone</span>
+            <select
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              className="mt-1.5 min-h-[44px] w-full border border-outline bg-paper px-3 font-mono text-[13px] text-ink"
-            />
+              className="mt-1.5 min-h-[44px] w-full border border-outline bg-paper px-3 text-[14px] text-ink"
+            >
+              {!TIMEZONE_OPTIONS.some((t) => t.value === timezone) && (
+                <option value={timezone}>{timezone.replace(/_/g, " ")}</option>
+              )}
+              {TIMEZONE_OPTIONS.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
           </label>
           <PrimaryButton type="submit" disabled={busy} className="w-full">
             {busy ? "Saving…" : "Continue →"}
@@ -266,17 +289,22 @@ export function OnboardingClient({
               className="mt-1.5 min-h-[44px] w-full border border-outline bg-paper px-3 text-[15px] text-ink"
             />
           </label>
-          <label className="block">
-            <span className="font-mono text-[11px] uppercase text-muted">
-              Workspace handle (optional)
-            </span>
-            <input
-              value={wsSlug}
-              onChange={(e) => setWsSlug(e.target.value)}
-              placeholder="my-team"
-              className="mt-1.5 min-h-[44px] w-full border border-outline bg-paper px-3 font-mono text-[13px] text-ink"
-            />
-          </label>
+          <details className="text-[13px]">
+            <summary className="cursor-pointer text-muted hover:text-ink">
+              More options
+            </summary>
+            <label className="mt-3 block">
+              <span className="font-mono text-[11px] uppercase text-muted">
+                Custom team handle (optional)
+              </span>
+              <input
+                value={wsSlug}
+                onChange={(e) => setWsSlug(e.target.value)}
+                placeholder="my-team"
+                className="mt-1.5 min-h-[44px] w-full border border-outline bg-paper px-3 font-mono text-[13px] text-ink"
+              />
+            </label>
+          </details>
           <div className="flex gap-2">
             <SecondaryButton type="button" onClick={() => setStep(1)}>
               ← Back
@@ -369,7 +397,7 @@ export function OnboardingClient({
 
       {step === 5 ? (
         <div className="space-y-4">
-          <SuccessNotice
+          <div className="setup-art"><District scene="launch" seed={workspace?.name??"launch"}/></div><SuccessNotice
             title={`${workspace?.name ?? "Workspace"} created`}
             detail={
               createdProjName

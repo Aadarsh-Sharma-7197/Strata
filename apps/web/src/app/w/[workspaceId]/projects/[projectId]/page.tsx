@@ -5,6 +5,7 @@ import { getCurrentUserId } from "@/lib/auth";
 import { computeForecast, formatShortDate } from "@strata/domain";
 import { ProjectTabs } from "@/components/project-tabs";
 import { RiskBanner, StatusPill } from "@strata/ui";
+import { AskAssistantButton } from "@/components/assistant-provider";
 
 export default async function ProjectOverviewPage({
   params,
@@ -43,6 +44,8 @@ export default async function ProjectOverviewPage({
         workspaceId={workspaceId}
         projectId={projectId}
         projectName={project.name}
+        timezone={project.calendar.timezone}
+        signalId={store.listProposals(ctx,projectId).find(p=>p.status==="awaiting_review" && p.signalId)?.signalId}
         targetReleaseDate={formatShortDate(project.targetReleaseDate)}
       />
 
@@ -56,7 +59,7 @@ export default async function ProjectOverviewPage({
                 href={`/w/${workspaceId}/projects/${projectId}/impact/${activeSig.id}`}
                 className="inline-flex min-h-[40px] items-center bg-risk px-3.5 text-[13px] font-medium text-white hover:bg-[#7A2312]"
               >
-                Open impact review →
+                Review changes →
               </Link>
             }
           />
@@ -65,27 +68,27 @@ export default async function ProjectOverviewPage({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="border border-rule bg-paper p-4">
-          <div className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">Committed target</div>
+          <div className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">Original deadline</div>
           <div className="mt-2 text-[26px] font-normal tabular-nums text-ink">
             {formatShortDate(project.targetReleaseDate)}
           </div>
         </div>
         <div className="border border-rule bg-paper p-4">
-          <div className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">Earliest forecast</div>
+          <div className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">Expected deadline</div>
           <div className={`mt-2 text-[26px] font-normal tabular-nums ${forecast.releaseSlipDays > 0 ? "text-risk" : "text-ink"}`}>
             {formatShortDate(forecast.earliestReleaseFinish)}
           </div>
         </div>
         <div className="border border-rule bg-paper p-4">
-          <div className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">Buffer consumed</div>
+          <div className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">Time cushion used</div>
           <div className="mt-2 text-[26px] font-normal tabular-nums text-ink">
             {forecast.bufferConsumedDays} / {forecast.baselineBufferDays}d
           </div>
         </div>
         <div className="border border-rule bg-paper p-4">
-          <div className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">Graph version</div>
+          <div className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">Tasks complete</div>
           <div className="mt-2 text-[26px] font-normal tabular-nums text-ink">
-            v{project.graphVersion} · b{project.baselineVersion}
+            {tasks.filter((t) => t.status === "done").length} / {tasks.length}
           </div>
         </div>
       </div>
@@ -93,10 +96,13 @@ export default async function ProjectOverviewPage({
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="border border-rule bg-paper">
           <div className="flex items-center justify-between border-b border-rule px-4 py-3">
-            <h2 className="text-[15px] font-medium text-ink">Task tracks</h2>
-            <Link href={`/w/${workspaceId}/projects/${projectId}/work`} className="font-mono text-[11px] uppercase text-muted hover:text-ink">
-              Edit work →
-            </Link>
+            <h2 className="text-[15px] font-medium text-ink">Project tasks</h2>
+            <div className="flex items-center gap-3">
+              <AskAssistantButton prompt="Summarize this project" label="Summarize" />
+              <Link href={`/w/${workspaceId}/projects/${projectId}/work`} className="font-mono text-[11px] uppercase text-muted hover:text-ink">
+                View all tasks →
+              </Link>
+            </div>
           </div>
           <div className="divide-y divide-rule">
             {forecast.rows.map((r) => (

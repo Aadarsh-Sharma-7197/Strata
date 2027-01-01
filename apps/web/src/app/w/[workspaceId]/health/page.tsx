@@ -2,6 +2,7 @@ import { Lens } from "@/components/lens";
 import { getStore } from "@strata/db";
 import { getCurrentUserId } from "@/lib/auth";
 import { StatusPill } from "@strata/ui";
+import { humanDate, humanOperation, humanTaskStatus } from "@/lib/ux-copy";
 
 export const metadata = {
   title: "Weekly Health",
@@ -29,13 +30,13 @@ export default async function HealthPage({ params }: { params: Promise<{ workspa
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <span className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
-            Deterministic report · Mar 1 – Mar 7, 2027
+            Weekly summary · Sample project data
           </span>
           <h1 className="mt-1 text-[32px] font-normal tracking-[-0.04em] text-ink">
-            Weekly project health
+            Project health
           </h1>
         </div>
-        <StatusPill tone="work" label="No AI required" />
+        <StatusPill tone="work" label="Live from project tasks" />
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -44,24 +45,24 @@ export default async function HealthPage({ params }: { params: Promise<{ workspa
           <div className="mt-2 text-[38px] font-normal tabular-nums text-ink">{tasks.length}</div>
         </div>
         <div className="border border-rule bg-paper p-5">
-          <div className="font-mono text-[11px] uppercase text-muted">Open risk signals</div>
+          <div className="font-mono text-[11px] uppercase text-muted">Open risks</div>
           <div className="mt-2 text-[38px] font-normal tabular-nums text-risk">{openRisks}</div>
         </div>
         <div className="border border-rule bg-paper p-5">
-          <div className="font-mono text-[11px] uppercase text-muted">Committed decisions</div>
+          <div className="font-mono text-[11px] uppercase text-muted">Decisions made</div>
           <div className="mt-2 text-[38px] font-normal tabular-nums text-ink">
             {decisions.length}
           </div>
         </div>
         <div className="border border-rule bg-paper p-5">
-          <div className="font-mono text-[11px] uppercase text-muted">Audit events</div>
+          <div className="font-mono text-[11px] uppercase text-muted">Recent updates</div>
           <div className="mt-2 text-[38px] font-normal tabular-nums text-ink">{audit.length}</div>
         </div>
       </div>
 
       <section className="border border-rule bg-paper p-5">
         <h2 className="text-[17px] font-medium text-ink">
-          Recent authorized events (sourced list)
+          Recent activity
         </h2>
         <div className="mt-4 divide-y divide-rule border-t border-rule">
           {audit.slice(0, 16).map((a) => (
@@ -71,30 +72,30 @@ export default async function HealthPage({ params }: { params: Promise<{ workspa
             >
               <div>
                 <span className="mr-2 font-mono text-[11px] text-muted">
-                  {a.createdAt.slice(0, 10)}
+                  {humanDate(a.createdAt)}
                 </span>
-                <span className="font-medium text-ink">{a.operation}</span>
+                <span className="font-medium text-ink">{humanOperation(a.operation)}</span>
                 <span className="ml-2 text-muted">— {a.summary}</span>
               </div>
-              <StatusPill tone="neutral" label={a.actorType} />
+              <StatusPill tone="neutral" label={a.actorType === "agent" ? "AI suggestion" : a.actorType === "system" ? "Automatic" : "Team member"} />
             </div>
           ))}
         </div>
       </section>
       {primary && (
         <Lens
-          title="Work by status"
+          title="Tasks by stage"
           description={
-            "A snapshot of " +
+            "Where work currently stands in " +
             primary.name +
-            ". Blocked reasons can overlap with a task’s current stage."
+            ". Select a stage to see which tasks are in it."
           }
           unit="Tasks"
           accent="#89b8ff"
           rows={["planned", "in_progress", "in_review", "done", "cancelled"].map((status) => {
             const group = tasks.filter((t) => t.status === status);
             return {
-              name: status.replaceAll("_", " "),
+              name: humanTaskStatus(status),
               value: group.length,
               detail: group.map((t) => t.title).join(" · ") || "No tasks in this stage.",
               link: "/w/" + workspaceId + "/projects/" + primary.id + "/work",

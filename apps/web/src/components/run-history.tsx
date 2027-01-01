@@ -1,6 +1,7 @@
 "use client";
 import { PendingRows } from "./workspace-loading";
 import { useState } from "react";
+import { humanOutcome, humanTimestamp } from "@/lib/ux-copy";
 type Item = {
   _id: string;
   operation: string;
@@ -50,22 +51,16 @@ export function RunHistory({
         <details key={r._id}>
           <summary className="line">
             <span>
-              {r.operation} · {r.state}
+              {r.operation} · {humanOutcome(r.state)}
             </span>
-            <small>{new Date(r.started).toLocaleString()}</small>
+            <small>{humanTimestamp(r.started)}</small>
           </summary>
           <p>
             {members.find((m) => m.id === r.actor)?.name ||
-              (r.actor === "system" ? "Strata" : "Former member")}{" "}
+              (r.actor === "system" ? "Strata" : "Former member")}
             {r.consent !== undefined &&
-              (r.consent ? " · Sharing approved" : " · Sharing not approved")}{" "}
-            {r.version !== undefined && " · Revision " + r.version}{" "}
-            {r.status && " · HTTP " + r.status}
+              (r.consent ? " · Sharing approved" : " · Sharing not approved")}
           </p>
-          <small>
-            Run {r._id}
-            {r.target && " · Proposal " + r.target}
-          </small>
         </details>
       ))}
     </section>

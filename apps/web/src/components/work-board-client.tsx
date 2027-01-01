@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Task, User } from "@strata/contracts";
 import { formatShortDate } from "@strata/domain";
 import { PrimaryButton, StatusPill, TabPillGlide } from "@strata/ui";
+import { humanTaskStatus, humanizeError } from "@/lib/ux-copy";
 
 export function WorkBoardClient({
   workspaceId,
@@ -39,14 +40,14 @@ export function WorkBoardClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.error?.message ?? "Failed to create task.");
+        setError(humanizeError(data?.error?.message, "We couldn't add this task. Please try again.", res.status));
         return;
       }
       setTasks((prev) => [...prev, data.task as Task]);
       setNewTitle("");
-      setStatusMsg(`Created ${(data.task as Task).taskKey}.`);
-    } catch {
-      setError("Network error while creating task.");
+      setStatusMsg(`Added "${(data.task as Task).title}".`);
+    } catch (err) {
+      setError(humanizeError(err, "We couldn't add this task. Check your connection and try again."));
     } finally {
       setCreating(false);
     }
@@ -62,13 +63,13 @@ export function WorkBoardClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.error?.message ?? "Failed to update task.");
+        setError(humanizeError(data?.error?.message, "We couldn't update this task. Please try again.", res.status));
         return;
       }
       setTasks((prev) => prev.map((t) => (t.id === task.id ? (data.task as Task) : t)));
-      setStatusMsg(`Updated ${task.taskKey} → ${nextStatus}.`);
-    } catch {
-      setError("Failed to update status.");
+      setStatusMsg(`Moved "${task.title}" to ${humanTaskStatus(nextStatus)}.`);
+    } catch (err) {
+      setError(humanizeError(err, "We couldn't save the new status. Please try again."));
     }
   };
 
@@ -118,7 +119,7 @@ export function WorkBoardClient({
       ) : null}
 
       {view === "list" ? (
-        <div className="overflow-x-auto border border-rule bg-paper">
+        <div role="region" aria-label="Project tasks" tabIndex={0} className="overflow-x-auto border border-rule bg-paper">
           <table className="w-full border-collapse text-left text-[14px]">
             <thead className="border-b border-rule bg-[#F6F8F5] font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
               <tr>
@@ -126,8 +127,8 @@ export function WorkBoardClient({
                 <th className="px-4 py-3">Title</th>
                 <th className="px-4 py-3">Owner</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Est.</th>
-                <th className="px-4 py-3">Committed</th>
+                <th className="px-4 py-3">Effort</th>
+                <th className="px-4 py-3">Deadline</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rule">
@@ -139,7 +140,7 @@ export function WorkBoardClient({
                   <td className="px-4 py-3">
                     <Link
                       href={`/w/${workspaceId}/projects/${projectId}/work/${t.id}`}
-                      className="font-medium text-ink hover:underline"
+                      className="font-medium text-impact inline-flex items-center gap-2 after:content-['→']"
                     >
                       {t.title}
                     </Link>
@@ -152,19 +153,19 @@ export function WorkBoardClient({
                   <td className="whitespace-nowrap px-4 py-3 text-muted">{userName(t.ownerId)}</td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <select
-                      aria-label={`Status for ${t.taskKey}`}
+                      aria-label={`Status for ${t.title}`}
                       value={t.status}
                       onChange={(e) => updateStatus(t, e.target.value as Task["status"])}
-                      className="border border-rule bg-paper px-2 py-1 font-mono text-[11px] uppercase text-ink"
+                      className="border border-rule bg-paper px-2 py-1 text-[12px] text-ink"
                     >
-                      <option value="planned">planned</option>
-                      <option value="in_progress">in_progress</option>
-                      <option value="in_review">in_review</option>
-                      <option value="done">done</option>
+                      <option value="planned">Planned</option>
+                      <option value="in_progress">In progress</option>
+                      <option value="in_review">In review</option>
+                      <option value="done">Done</option>
                     </select>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-muted">
-                    {t.isMilestone ? "Milestone" : t.durationDays !== null ? `${t.durationDays}d` : "Missing"}
+                    {t.isMilestone ? "Milestone" : t.durationDays !== null ? `${t.durationDays}d` : "Not set"}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-ink">
                     {formatShortDate(t.committedFinish)}
@@ -190,7 +191,7 @@ export function WorkBoardClient({
                       <div className="font-mono text-[11px] text-muted">{t.taskKey}</div>
                       <Link
                         href={`/w/${workspaceId}/projects/${projectId}/work/${t.id}`}
-                        className="mt-1 block text-[14px] font-medium text-ink hover:underline"
+                        className="mt-1 block text-[14px] font-medium text-impact inline-flex items-center gap-2 after:content-['→']"
                       >
                         {t.title}
                       </Link>

@@ -247,12 +247,12 @@ export function Pulse({
           >
             <summary>Optional AI summaries</summary>
             <p>
-              When enabled, weekly snapshots send counts and up to six updates to Gemini. Google may
-              use free-tier inputs to improve products. Only enable with team permission. Automatic
-              runs require Inngest.
+              When enabled, weekly snapshots share summary counts and up to six recent updates with
+              Google&apos;s AI service, which may use free-tier inputs to improve its products. Only
+              enable with team permission. Automatic weekly runs aren&apos;t switched on yet.
             </p>
             <button disabled={busy} onClick={() => request(enabled ? "disable" : "enable")}>
-              {enabled ? "Stop sharing with Gemini" : "Allow weekly sharing with Gemini"}
+              {enabled ? "Turn off AI summaries" : "Allow weekly AI summaries"}
             </button>
           </details>
         )}
@@ -261,7 +261,7 @@ export function Pulse({
           <details key={h.day}>
             <summary>{h.day}</summary>
             <p>{h.metrics.join(" · ")}</p>
-            {h.summary && <p>Gemini · {h.summary}</p>}
+            {h.summary && <p>AI summary · {h.summary}</p>}
             {h.sources.map((s) => (
               <button key={s.id} className="line" onClick={() => source(s.id)}>
                 {s.text} ↗

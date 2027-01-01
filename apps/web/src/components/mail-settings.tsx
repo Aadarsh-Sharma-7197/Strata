@@ -48,7 +48,7 @@ export function MailSettings({ id }: { id: string }) {
           <label key={key} className="line">
             {label}
             <input
-              type="checkbox"
+              className="preference-switch" type="checkbox"
               disabled={busy}
               checked={prefs[key] !== false}
               onChange={(e) => void update({ ...prefs, [key]: e.target.checked })}

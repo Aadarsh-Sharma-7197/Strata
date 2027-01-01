@@ -27,7 +27,7 @@ async function json(url: string, token?: string) {
     referrerPolicy: "no-referrer",
   });
   if (!res.ok)
-    throw Error("Provider unavailable. Check the requested access, repository or quota.");
+    throw Error("We couldn't connect to this service right now. Please check your access and try again.");
   return res.json();
 }
 export function Connections({
@@ -164,11 +164,14 @@ export function Connections({
         </form>
         <details>
           <summary>Private GitHub repository</summary>
-          <p>
-            Export up to 20 commits with your signed-in GitHub CLI. Paste only the JSON response.
-            Strata previews it locally and excludes these records from AI search.
-          </p>
-          <code>gh api 'repos/OWNER/REPO/commits?per_page=12'</code>
+            <p>
+              Upload a commit export from your private repository. Strata previews it locally and
+              keeps these items out of AI search.
+            </p>
+            <details>
+              <summary>How to export commits (optional)</summary>
+              <code>gh api &apos;repos/OWNER/REPO/commits?per_page=12&apos;</code>
+            </details>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -194,8 +197,9 @@ export function Connections({
           <details>
             <summary>Automatic GitHub import</summary>
             <p>
-              Share up to 12 recent public commits per daily run as project documents. Include a
-              task key like STR-1 in a commit to link it. Requires a running Inngest schedule.
+              Share up to 12 recent public commits each day as project notes. Include a task key
+              like STR-1 in a commit message to link it automatically. Daily scheduled imports
+              aren&apos;t switched on for this workspace yet.
             </p>
             {repo ? (
               <button onClick={() => save({ kind: "repo", project, repo: "" })}>

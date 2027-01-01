@@ -38,7 +38,7 @@ export default async function WorkspaceLayout({
           : "Viewer";
 
   return (
-    <WorkspaceShell
+    <WorkspaceShell projects={store.listProjects(ctx).map(p=>({id:p.id,name:p.name}))}
       workspaceId={workspaceId}
       workspaceName={workspace.name}
       userName={user?.name ?? userId}

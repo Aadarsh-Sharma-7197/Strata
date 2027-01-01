@@ -1,8 +1,10 @@
+import {District} from "@/components/workspace-kit";
 import Link from "next/link";
 import { getStore } from "@strata/db";
 import { getCurrentUserId } from "@/lib/auth";
 import { formatShortDate } from "@strata/domain";
 import { EmptyState, StatusPill } from "@strata/ui";
+import { humanTaskStatus } from "@/lib/ux-copy";
 
 export const metadata = {
   title: "Projects",
@@ -25,15 +27,15 @@ export default async function ProjectsDirectoryPage({
     <div className="max-w-[1160px] space-y-6">
       <div>
         <span className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
-          Projects directory · Sorted by target milestone
+          Your projects · Sorted by upcoming deadline
         </span>
         <h1 className="mt-1 text-[32px] font-normal tracking-[-0.04em] text-ink">Projects</h1>
       </div>
 
       {projects.length === 0 ? (
         <EmptyState
-          title="No accessible projects"
-          description="Private projects require explicit membership. Contact your workspace owner for access."
+          title="Your projects will appear here"
+          description="You don't have access to any projects yet. Ask a workspace owner to invite you to a project."
         />
       ) : (
         <div className="project-covers grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -48,13 +50,13 @@ export default async function ProjectsDirectoryPage({
                 href={`/w/${workspaceId}/projects/${p.id}`}
                 className="flex flex-col justify-between border border-rule bg-paper p-5 transition-colors hover:border-ink"
               >
-                <div>
+                <District seed={p.id}/><div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
                       {p.key}
                     </span>
                     {openProposals > 0 ? (
-                      <StatusPill tone="risk" label={`${openProposals} review pending`} />
+                      <StatusPill tone="risk" label={`${openProposals} change${openProposals === 1 ? "" : "s"} to review`} />
                     ) : (
                       <StatusPill tone="work" label="On track" />
                     )}
@@ -66,8 +68,8 @@ export default async function ProjectsDirectoryPage({
                 </div>
 
                 <div className="mt-5 flex items-center justify-between border-t border-rule pt-3 font-mono text-[11px] tabular-nums text-muted">
-                  <span>Target {formatShortDate(p.targetReleaseDate)}</span>
-                  <span>{tasks.length} tasks</span>
+                  <span>Due {formatShortDate(p.targetReleaseDate)}</span>
+                  <span>{tasks.length} task{tasks.length === 1 ? "" : "s"}</span>
                 </div>
               </Link>
             );
@@ -80,10 +82,10 @@ export default async function ProjectsDirectoryPage({
           .sort((a, b) => (a.committedFinish ?? "z").localeCompare(b.committedFinish ?? "z"));
         return (
           <section className="schedule-index" key={p.id} data-reveal>
-            <span className="strata-label-pill">Commitments / {p.key}</span>
-            <h2>{p.name} handoffs</h2>
+            <span className="strata-label-pill">Schedule / {p.key}</span>
+            <h2>{p.name} upcoming tasks</h2>
             <p>
-              Open a task to inspect its owner and dependencies. Dates reflect the committed plan.
+              Open any task to see who owns it and which tasks depend on it. Dates show the current plan.
             </p>
             {tasks.map((t, i) => (
               <Link
@@ -93,10 +95,10 @@ export default async function ProjectsDirectoryPage({
               >
                 <span>{formatShortDate(t.committedFinish, true)}</span>
                 <strong>{t.title}</strong>
-                <span>{t.status.replaceAll("_", " ")} ↗</span>
+                <span>{humanTaskStatus(t.status)} ↗</span>
               </Link>
             ))}
-            <Link href={"/w/" + workspaceId + "/projects/" + p.id + "/timeline"}>Timeline ↗</Link>
+            <Link href={"/w/" + workspaceId + "/projects/" + p.id + "/timeline"}>Timeline →</Link>
           </section>
         );
       })}

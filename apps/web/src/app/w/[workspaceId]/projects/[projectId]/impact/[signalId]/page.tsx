@@ -7,7 +7,7 @@ import { ImpactReviewClient } from "@/components/impact-review-client";
 import type { ReleaseReviewScenario } from "@strata/ui";
 
 export const metadata = {
-  title: "Impact Review",
+  title: "Review Changes",
 };
 
 function previousWorkingDay(date: string, calendar: { workdays: number[]; holidays: string[] }): string {
@@ -98,8 +98,8 @@ export default async function ImpactReviewPage({
       sourceQuote: impact.signal.quote,
       unchangedNote:
         unchangedTasks.length > 0
-          ? `Unchanged independent tracks: ${unchangedTasks.join(" and ")}.`
-          : "All downstream tracks were recalculated from the dependency graph.",
+          ? `Unaffected tasks: ${unchangedTasks.join(" and ")}.`
+          : "All connected tasks were checked automatically.",
     };
   };
 
@@ -120,6 +120,7 @@ export default async function ImpactReviewPage({
       <ImpactReviewClient
         workspaceId={workspaceId}
         projectId={projectId}
+        projectName={impact.project.name}
         scenarios={scenarios}
         initialProposal={impact.proposal}
         initialReceipt={impact.receipt}

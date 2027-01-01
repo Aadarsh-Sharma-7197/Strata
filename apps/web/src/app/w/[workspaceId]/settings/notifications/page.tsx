@@ -47,41 +47,41 @@ export default function NotificationPreferencesPage() {
       </Link>
       <div>
         <span className="font-mono text-[11px] uppercase text-muted">
-          Quiet hours 21:00–08:00 America/New_York
+          Quiet hours 9:00 PM – 8:00 AM Eastern Time
         </span>
         <h1 className="mt-1 text-[30px] font-normal tracking-[-0.035em] text-ink">
-          Notification preferences
+          Notifications
         </h1>
       </div>
 
       <p className="text-sm text-muted">
-        Local preview · Preferences are saved on this browser only.
+        Saved in this browser so you can try different reminder settings.
       </p>
 
       <div className="divide-y divide-rule border border-rule bg-paper px-5 py-2">
         <ToggleSquash
           checked={risk}
           onChange={(v) => update("Risk alerts", setRisk, v)}
-          label="Schedule risk alerts"
-          description="Grouped in-app notice when a message shifts a critical-path forecast"
+          label="Delay alerts"
+          description="Get notified when a discussion update could shift an upcoming deadline"
         />
         <ToggleSquash
           checked={deadlines}
           onChange={(v) => update("Deadline reminders", setDeadlines, v)}
           label="Deadline reminders"
-          description="1 working day before handoff and overdue notices"
+          description="A heads-up one working day before a task is due"
         />
         <ToggleSquash
           checked={mentions}
           onChange={(v) => update("Direct mentions", setMentions, v)}
           label="Direct mentions"
-          description="When a teammate @mentions you in a task thread"
+          description="When a teammate mentions you in a conversation"
         />
         <ToggleSquash
           checked={digest}
           onChange={(v) => update("Weekly digest", setDigest, v)}
-          label="Opt-in weekly health digest"
-          description="Deferred outbound email — manually triggered in-app on free tier"
+          label="Weekly project summary"
+          description="A weekly recap you can view inside the app whenever you need it"
         />
       </div>
       <div role="status">{saved}</div>

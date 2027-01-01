@@ -192,13 +192,31 @@ export function schedule(tasks: Task[], root: string, until: string) {
   tasks.forEach(visit);
   return changes;
 }
-export function delayDate(text: string, base: string) {
+export function delayDate(text: string, base: string, today?: string) {
   if (
     !base ||
+    /\b(?:resolved|caught up|cancelled|hypothetical|back on track|possibly|potential|avoided)\b/i.test(
+      text,
+    ) ||
     /\b(if|might|maybe|not|no|could|would|isn[’\x27]t|wasn[’\x27]t)\b|\?/i.test(text) ||
-    !/\b(delay(?:ed|s)?|late|slip(?:ped|ping|s)?|push(?:ed)? back|behind schedule)\b/i.test(text)
+    !/\b(delay(?:ed|s)?|late|slip(?:ped|ping|s)?|push(?:ed)? back|behind schedule|taking longer than expected)\b/i.test(
+      text,
+    )
   )
     return "";
+  const byDay = text
+    .toLowerCase()
+    .match(
+      /(?:ready|finish|available|delivered) (?:by |on )?(monday|tuesday|wednesday|thursday|friday) instead of (monday|tuesday|wednesday|thursday|friday)\b/,
+    );
+  if (byDay && today && date.safeParse(today).success) {
+    const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday"];
+    const ref = new Date(today + "T12:00:00Z");
+    if (weekdays[new Date(base + "T12:00:00Z").getUTCDay()] !== byDay[2]) return "";
+    ref.setUTCDate(ref.getUTCDate() + ((weekdays.indexOf(byDay[1]!) - ref.getUTCDay() + 7) % 7));
+    const target = ref.toISOString().slice(0, 10);
+    return target > base && target > today ? target : "";
+  }
   const explicit = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
   if (explicit && date.safeParse(explicit).success) return explicit > base ? explicit : "";
   const count = text
@@ -210,7 +228,7 @@ export function delayDate(text: string, base: string) {
 }
 // Only infer a task for an unambiguous delay in this project. A reference to
 // more than one task stays a discussion until a human picks the affected task.
-function mentionedTask(tasks: Task[], project: string, body: string) {
+function mentionedTask(tasks: Task[], project: string, body: string, today: string) {
   const keys = new Set(body.toUpperCase().match(/\bSTR-\d+\b/g) || []);
   const words = (s: string) =>
     " " +
@@ -228,7 +246,7 @@ function mentionedTask(tasks: Task[], project: string, body: string) {
         : t.title.trim().length >= 3 && normalized.includes(words(t.title))),
   );
   const task = matches[0];
-  return matches.length === 1 && task && task.status !== "Done" && delayDate(body, task.due)
+  return matches.length === 1 && task && task.status !== "Done" && delayDate(body, task.due, today)
     ? task
     : undefined;
 }
@@ -285,7 +303,13 @@ export function previewRecovery(all: Task[], risk: Risk, option: Strategy, membe
     }, "");
   return { changes, reason, finish, task, previous };
 }
-export function apply(data: Data, input: Action, actor: Member, members: Member[]) {
+export function apply(
+  data: Data,
+  input: Action,
+  actor: Member,
+  members: Member[],
+  timezone = "UTC",
+) {
   const a = command.parse(input),
     at = new Date().toISOString(),
     key = () => crypto.randomUUID();
@@ -358,16 +382,22 @@ export function apply(data: Data, input: Action, actor: Member, members: Member[
         )
           throw new Error("Choose a top-level task in this project.");
       }
+      const previousOwner = task.owner;
       Object.assign(task, fields.parse(a));
       schedule(data.tasks, "", "");
       for (const r of data.risks)
         if (r.project === task.project && r.state === "Pending") r.state = "Outdated";
       created = target = task.id;
       text = (a.id ? "Updated " : "Created ") + task.key + " · " + task.title + " · " + task.status;
+      if (a.id && previousOwner !== task.owner) {
+        const name = (id: string) => members.find((m) => m.id === id)?.name ?? "Unassigned";
+        text += " · " + name(previousOwner) + " → " + name(task.owner);
+      }
       break;
     }
     case "message": {
-      const task = a.task ? find(a.task) : mentionedTask(data.tasks, a.project, a.body);
+      const today = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone }).format(new Date(at));
+      const task = a.task ? find(a.task) : mentionedTask(data.tasks, a.project, a.body, today);
       const taskId = task?.id ?? "";
       if (a.task && (!task || task.project !== a.project))
         throw new Error("Select a task in this project.");
@@ -382,7 +412,7 @@ export function apply(data: Data, input: Action, actor: Member, members: Member[
       });
       target = id;
       text = "Posted an update" + (task ? " on " + task.key : "");
-      const until = a.until || delayDate(a.body, task?.due || "");
+      const until = a.until || delayDate(a.body, task?.due || "", today);
       if (until && (!task || !task.due || until <= task.due || task.status === "Done"))
         throw new Error("Choose an open task and a date after its existing deadline.");
       if (until && task) {
@@ -458,6 +488,15 @@ export function apply(data: Data, input: Action, actor: Member, members: Member[
             JSON.stringify(risk.changes)
           )
             throw new Error("The schedule changed. Review a fresh suggestion.");
+          // An explicitly reviewed revision and its decision share the board CAS.
+          if (a.until && a.until !== risk.until) {
+            const task = find(risk.task);
+            if (!task?.due || task.status === "Done" || a.until <= task.due)
+              throw Error("Choose a later date for an open task.");
+            risk.until = a.until;
+            risk.changes = schedule(data.tasks, risk.task, a.until);
+            log("Revised");
+          }
           if (a.strategy) {
             const v = previewRecovery(data.tasks, risk, a.strategy, members);
             risk.recovery = { option: a.strategy, reason: v.reason, previous: v.previous };

@@ -1,4 +1,15 @@
 "use client";
+import {
+  PanelLeft,
+  FolderPlus,
+  GitBranch,
+  CalendarClock,
+  History,
+  ChevronRight,
+} from "lucide-react";
+import { District, Quiet, Initial, Options, ChangeMap } from "./workspace-kit";
+import { Intelligence as StrataIntelligence } from "./intelligence";
+import { TodayHome } from "./today-home";
 import { Controls } from "./workspace-controls";
 import { MailSettings } from "./mail-settings";
 import { RunHistory } from "./run-history";
@@ -37,7 +48,7 @@ import {
   Plus,
   Search,
   CircleHelp,
-  ArrowUpRight,
+  ArrowRight,
 } from "lucide-react";
 import type { UserWorkspaceSummary } from "@strata/db";
 import type { Action, Data, Task, Member, Note } from "@/lib/team";
@@ -117,6 +128,7 @@ export function PersonalWorkspaceClient({
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [notice, tell] = useState(""),
+    [compact, compactSet] = useState(false),
     [menu, toggle] = useState(false),
     [query, ask] = useState(""),
     [sample, template] = useState(false),
@@ -241,20 +253,24 @@ export function PersonalWorkspaceClient({
       const route = views.find((v) => encodeURIComponent(v) === location.hash.slice(1));
       page(route || "Home");
     };
-    if(location.hash === "#welcome"){
-      history.replaceState(history.state,"",location.pathname + location.search);
+    if (location.hash === "#welcome") {
+      history.replaceState(history.state, "", location.pathname + location.search);
       setTourOpen(true);
     }
     hash();
     window.addEventListener("hashchange", hash);
     try {
+      compactSet(localStorage.getItem("strata-compact") === "yes");
       guideSet(localStorage.getItem(guideKey) !== "off");
     } catch {
       guideSet(true);
     }
     const keys = (e: KeyboardEvent) => {
-      if(document.querySelector("[data-workspace-tour]"))return;
-      if (e.key === "Escape") toggle(false);
+      if (document.querySelector("[data-workspace-tour],dialog.ix[open]")) return;
+      if (e.key === "Escape" && document.querySelector(".desk aside[data-open=true]")) {
+        toggle(false);
+        document.querySelector<HTMLButtonElement>(".desk .compact")?.focus();
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
         ask("");
@@ -268,7 +284,7 @@ export function PersonalWorkspaceClient({
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("keydown", keys);
     };
-  }, [w.id,guideKey]);
+  }, [w.id, guideKey]);
   useEffect(() => {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
@@ -427,11 +443,13 @@ export function PersonalWorkspaceClient({
     list.length ? (
       list.map((t) => (
         <button key={t.id} className="line" onClick={() => openTask(t)}>
+          <Initial name={person(t.owner)} />
           <span>
             <small>
               {t.key} · {person(t.owner)}
             </small>
             <b>{t.title}</b>
+            <ChevronRight size={15} aria-hidden />
           </span>
           <span>
             {t.due || "No date"}
@@ -440,7 +458,7 @@ export function PersonalWorkspaceClient({
         </button>
       ))
     ) : (
-      <p>{fallback}</p>
+      <Quiet scene="tasks">{fallback}</Quiet>
     );
   const projectPicker = current && (
     <label className="project-picker">
@@ -456,7 +474,10 @@ export function PersonalWorkspaceClient({
   );
   const actions = (
     <div className="actions" data-tour="quick-actions">
-      <button onClick={() => show("Project")}>Create project</button>
+      <button className={current ? "" : "primary"} onClick={() => show("Project")}>
+        <FolderPlus size={17} />
+        Create project
+      </button>
       {current && (
         <button className="primary" onClick={() => show("Task")}>
           <Plus size={16} /> Create task
@@ -468,98 +489,146 @@ export function PersonalWorkspaceClient({
     count && items.length ? (
       items.slice(0, count).map((e) => (
         <button key={e.id} className="line" onClick={() => source(e.target)}>
+          <History size={18} />
           <span>
             <small>
+              {events.indexOf(e) < unread && <strong className="unread-marker">Unread · </strong>}
               {person(e.actor)} ·{" "}
               {new Date(e.at).toLocaleDateString("sv-SE", { timeZone: w.timezone })}
             </small>
             {e.text}
           </span>
-          <ArrowUpRight size={15} />
+          <ArrowRight size={15} />
         </button>
       ))
     ) : (
-      <p>Updates will appear here when your team creates work or changes a date.</p>
+      <Quiet scene="inbox">
+        Updates will appear here when your team creates work or changes a date.
+      </Quiet>
     );
   const listRisks = (items: Data["risks"]) =>
     items.length ? (
       items.map((r) => (
         <button className="line" key={r.id} onClick={() => source(r.id)}>
+          <GitBranch size={20} />
           <span>
             <small>
               {r.state} · {r.changes.length} dates
             </small>
             {find(r.task)?.title} → {r.until}
           </span>
-          <ArrowUpRight size={16} />
+          <ArrowRight size={16} />
         </button>
       ))
     ) : (
-      <p>
+      <Quiet scene="review">
         No schedule changes to review. Post a delay on a dated task in Team chat to see what it
         affects.
-      </p>
+      </Quiet>
     );
   const notes = (list: Note[]) =>
     list.length ? (
       list.map((n) => (
         <button key={n.id} className="line" onClick={() => source(n.id)}>
+          {n.type === "Meetings" ? <CalendarClock size={20} /> : <FileText size={20} />}
           <span>
             <small>{n.due || d.projects.find((p) => p.id === n.project)?.title}</small>
             {n.title}
+            <small className="note-blurb">{n.body.slice(0, 120)}</small>
           </span>
-          <ArrowUpRight size={16} />
+          <ArrowRight size={16} />
         </button>
       ))
     ) : (
-      <p>Save notes in Meetings or Documents so your team can find them here.</p>
+      <Quiet scene={view === "Meetings" ? "meeting" : "document"}>
+        Save notes in Meetings or Documents so your team can find them here.
+      </Quiet>
     );
   const sorted = (list: Task[]) =>
     list.slice().sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
   const milestones = [
-    {label:"Create a project",complete:!!d.projects.length,open:()=>current?go("Projects"):show("Project")},
-    {label:"Add a task",complete:!!d.tasks.length,open:()=>current?show("Task"):show("Project")},
-    {label:"Post an update",complete:!!d.messages.length,open:()=>current?go("Team chat"):show("Project")}
+    {
+      label: "Create a project",
+      complete: !!d.projects.length,
+      open: () => (current ? go("Projects") : show("Project")),
+    },
+    {
+      label: "Add a task",
+      complete: !!d.tasks.length,
+      open: () => (current ? show("Task") : show("Project")),
+    },
+    {
+      label: "Post an update",
+      complete: !!d.messages.length,
+      open: () => (current ? go("Team chat") : show("Project")),
+    },
   ];
-  const completed = milestones.filter(item=>item.complete).length;
-  const checklist = (
+  const completed = milestones.filter((item) => item.complete).length;
+  const sampleProject = () => {
+    template(true);
+    show("Project");
+  };
+  const checklist = current ? (
     <div className="setup launch-guide">
-      <div className="guide-title"><small>Getting started · {completed} of 3</small>
-      <button onClick={startTour}>Take a tour</button></div>
-      <h2>{completed===3?"Your team is ready.":current ? "Give everyone a next step." : "Start your first project."}</h2>
-      <div className="milestones">{milestones.map((m,i)=><button key={m.label} onClick={m.open} disabled={i>0&&!current} data-complete={m.complete}><b>{m.complete?"✓":i+1}</b>{m.label}</button>)}</div>
-      <div className="actions">
-        <button className="primary" onClick={() => (current ? go("Projects") : show("Project"))}>
-          {current ? "✓ Open project" : "Create your first project"}
-        </button>
-        {current && (
-          <button onClick={() => show("Task")}>
-            {d.tasks.length ? "✓ Add another task" : "Create your first task"}
-          </button>
-        )}
-        {admin && (
-          <button onClick={() => show("Invite")}>
-            {members.length > 1 ? "✓ Invite another member" : "Invite your team"}
-          </button>
-        )}
-        <button
-          onClick={() => {
-            template(true);
-            show("Project");
-          }}
-        >
-          Try a sample
-        </button>
-        {ai && <button onClick={() => show("Project")}>Plan with AI</button>}
-
-        <button
-          onClick={() => {
-            changeGuide(false);
-          }}
-        >
-          Dismiss
-        </button>
+      <div className="guide-title">
+        <small>Getting started · {completed} of 3</small>
+        <button onClick={() => changeGuide(false)}>Dismiss</button>
       </div>
+      {completed < 3 && (
+        <div className="milestones">
+          {milestones.map((m, i) => (
+            <button key={m.label} onClick={m.open} data-complete={m.complete}>
+              <b>{m.complete ? "✓" : i + 1}</b>
+              {m.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="actions">
+        <button onClick={startTour}>Take a tour</button>
+        {admin && <button onClick={() => show("Invite")}>Invite your team</button>}
+        <button onClick={sampleProject}>Try a sample</button>
+        {ai && <button onClick={() => show("Project")}>Plan with AI</button>}
+      </div>
+    </div>
+  ) : (
+    <div className="launch-guide">
+      <small>Getting started</small>
+      <h2>Start your first project.</h2>
+      <p>Connect tasks, share updates and see which deadlines move when a handoff slips.</p>
+      <div className="daily-links">
+        <button className="primary" onClick={() => show("Project")}>
+          Create your first project <Plus size={16} />
+        </button>
+        <button onClick={startTour}>Take a tour</button>
+        {guide && <button onClick={() => changeGuide(false)}>Dismiss</button>}
+      </div>
+    </div>
+  );
+  const starters = (
+    <div className="daily-starters">
+      <button onClick={sampleProject} aria-label="Try a sample">
+        <Layers />
+        <b>Try a sample</b>
+        <span>Explore a launch plan with linked tasks and editable dates.</span>
+        <ArrowRight />
+      </button>
+      {ai && (
+        <button onClick={() => show("Project")} aria-label="Plan with AI">
+          <Sparkles />
+          <b>Plan with AI</b>
+          <span>Turn a brief into a draft you can review before saving.</span>
+          <ArrowRight />
+        </button>
+      )}
+      {admin && (
+        <button onClick={() => show("Invite")} aria-label="Invite your team">
+          <Users />
+          <b>Invite your team</b>
+          <span>Bring colleagues into this workspace and choose their roles.</span>
+          <ArrowRight />
+        </button>
+      )}
     </div>
   );
   const noProject = (
@@ -576,6 +645,7 @@ export function PersonalWorkspaceClient({
         .filter((m) => m.project === current?.id && (!filter || m.task === filter))
         .map((m) => (
           <div className="chat-entry" key={m.id}>
+            <Initial name={person(m.actor)} />
             <small>
               {person(m.actor)} · {find(m.task)?.title || "Project"} ·{" "}
               {new Date(m.at).toLocaleString("sv-SE", { timeZone: w.timezone })}
@@ -603,6 +673,7 @@ export function PersonalWorkspaceClient({
     const q = query.toLowerCase().trim();
     return (
       <div className="assistant">
+        {modal !== "Search" && !query && <District scene="plan" seed={w.id} />}
         <p>
           {modal === "Search"
             ? "Search projects, tasks, messages and notes."
@@ -684,21 +755,83 @@ export function PersonalWorkspaceClient({
   const future = d.notes
     .filter((n) => n.type === "Meetings" && n.due >= today)
     .sort((a, b) => a.due.localeCompare(b.due));
+  const ViewIcon = icons[views.indexOf(view)] ?? House;
+  const metrics: Record<string, string> = {
+    "My tasks": mine.length + " open",
+    Inbox: unread + " unread",
+    Calendar: open.filter((t) => t.due).length + " open with deadlines",
+    Projects: d.projects.length + " total",
+    "Team chat": d.messages.filter((m) => m.project === current?.id).length + " updates",
+    Meetings:
+      d.notes.filter((n) => n.project === current?.id && n.type === "Meetings").length +
+      " meetings",
+    Documents:
+      d.notes.filter((n) => n.project === current?.id && n.type === "Documents").length +
+      " documents",
+    Overview: open.length + " open · " + blocked.length + " blocked",
+    Risks: blocked.length + " waiting",
+    Approvals: risks.length + " pending",
+    Members: members.length + " members",
+    Settings: w.role,
+    Integrations: live ? "Live updates" : "Periodic refresh",
+    "AI assistant": ai ? "AI configured" : "Local shortcuts",
+  };
+  useEffect(() => {
+    if (!menu) return;
+    const rail = document.querySelector<HTMLElement>(".desk>aside"),
+      toggleButton = document.querySelector<HTMLButtonElement>(".desk .compact");
+    const items = rail?.querySelectorAll<HTMLButtonElement>("button");
+    if (!items?.length) return;
+    const first = items[0]!,
+      last = items[items.length - 1]!;
+    first.focus();
+    const loop = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !toggleButton?.offsetWidth) return;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        toggleButton.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        toggleButton.focus();
+      } else if (document.activeElement === toggleButton) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
+    document.addEventListener("keydown", loop);
+    return () => document.removeEventListener("keydown", loop);
+  }, [menu]);
   let index = 0;
   return (
-    <div className="desk" data-signed-in="">
+    <div className="desk" data-signed-in="" data-compact={compact}>
       <header>
         <Link href="/" aria-label="Strata home">
           <StrataWordmark size={22} />
         </Link>
         <button
-          className="compact" data-tour="menu"
+          className="compact"
+          data-tour="menu"
           onClick={() => toggle(!menu)}
           disabled={!ready}
           aria-label="Workspace menu"
           aria-expanded={menu}
         >
           <Menu size={18} />
+        </button>
+        <button
+          className="rail-switch"
+          aria-label={compact ? "Expand navigation" : "Collapse navigation"}
+          title={compact ? "Expand navigation" : "Collapse navigation"}
+          onClick={() => {
+            compactSet(!compact);
+            try {
+              localStorage.setItem("strata-compact", compact ? "no" : "yes");
+            } catch {
+              /* Storage unavailable */
+            }
+          }}
+        >
+          <PanelLeft size={18} />
         </button>
         <select
           disabled={!ready || switching || navigating}
@@ -731,6 +864,19 @@ export function PersonalWorkspaceClient({
           ))}
           <option value="+">+ Create another workspace</option>
         </select>
+        <StrataIntelligence
+          key={w.id + ":" + me.id}
+          workspace={w.id}
+          data={d}
+          members={members}
+          initialProject={current?.id ?? ""}
+          view={view}
+          me={me.id}
+          ai={ai}
+          openRecord={source}
+          refresh={() => reload.current()}
+          start={() => show("Project")}
+        />
         <button
           data-tour="global-search"
           onClick={() => {
@@ -759,6 +905,13 @@ export function PersonalWorkspaceClient({
           Sign out
         </button>
       </header>
+      <button
+        className="rail-shade"
+        hidden={!menu}
+        tabIndex={-1}
+        aria-label="Close navigation"
+        onClick={() => toggle(false)}
+      />
       <aside data-open={menu} data-tour="sidebar-nav">
         {groups.map(([g, links]) => (
           <nav key={g} aria-label={g}>
@@ -768,12 +921,13 @@ export function PersonalWorkspaceClient({
               return (
                 <button
                   key={v}
+                  title={v}
                   data-tour={v === "Approvals" ? "nav-approvals" : undefined}
                   aria-current={v === view ? "page" : undefined}
                   onClick={() => go(v)}
                 >
-                  <Icon size={16} />
-                  {v}
+                  <Icon size={18} />
+                  <span>{v}</span>
                   {v === "Inbox" && unread > 0 && <b>{unread}</b>}
                   {v === "Approvals" && risks.length > 0 && <b>{risks.length}</b>}
                 </button>
@@ -781,16 +935,75 @@ export function PersonalWorkspaceClient({
             })}
           </nav>
         ))}
+        {d.projects.length > 0 && (
+          <nav aria-label="Project shortcuts">
+            <small>Projects</small>
+            {d.projects.slice(0, 4).map((p) => (
+              <button key={p.id} title={p.title} onClick={() => go("Projects", p.id)}>
+                <Initial name={p.title} />
+                <span>{p.title}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+        <button
+          className="profile-link"
+          aria-label="Account settings"
+          title={me.name}
+          onClick={() => go("Settings")}
+        >
+          <Initial name={me.name} />
+          <span>
+            {me.name}
+            <small>{w.role}</small>
+          </span>
+          <Settings size={16} />
+        </button>
       </aside>
-      <main id="main-content">
+      <main id="main-content" data-today={view === "Home"}>
         <div className="topline">
           <div>
             <small>
-              {w.name} / {view}
+              {w.name} /{" "}
+              {view === "Home"
+                ? new Intl.DateTimeFormat("en-US", {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                    timeZone: w.timezone,
+                  }).format(now)
+                : view}
             </small>
-            <h1>{view === "Home" ? "Welcome, " + me.name.split(" ")[0] + "." : view}</h1>
+            <h1>
+              {view === "Home" ? (
+                <>
+                  Today<span className="daily-welcome">Welcome, {me.name.split(" ")[0]}.</span>
+                </>
+              ) : (
+                <>
+                  <ViewIcon size={25} aria-hidden />
+                  {view}
+                  <span className="view-stat" aria-live="polite">
+                    {metrics[view]}
+                  </span>
+                </>
+              )}
+            </h1>
           </div>
-          {actions}
+          <div className="head-tools">
+            {actions}
+            {current && (
+              <Options
+                label="Quick actions"
+                items={[
+                  ["New meeting", Mic, () => show("Meetings")],
+                  ["New document", FileText, () => show("Documents")],
+                  ["Review proposals", CheckCheck, () => go("Approvals")],
+                  ["Project discussion", MessageSquare, () => go("Team chat")],
+                ]}
+              />
+            )}
+          </div>
         </div>
         {!network || syncError ? (
           <p role="alert">
@@ -800,63 +1013,67 @@ export function PersonalWorkspaceClient({
             <button onClick={() => reload.current()}>Retry refresh</button>
           </p>
         ) : (
-          <small className="sync-indicator" data-live={live}>{live ? "Live updates" : "Periodic refresh"}</small>
+          <small className="sync-indicator" data-live={live}>
+            {live ? "Live updates" : "Periodic refresh"}
+          </small>
         )}
         {!modal && error && <p role="alert">{error}</p>}
         {!modal && (switching || navigating || busy || notice) && (
-          <div className="workspace-feedback" role="status" key={switching || navigating ? "switch" : busy ? "save" : notice}>
+          <div
+            className="workspace-feedback"
+            role="status"
+            key={switching || navigating ? "switch" : busy ? "save" : notice}
+          >
             {switching || navigating || busy ? (
-              <span className="working-label">{switching || navigating ? "Opening workspace…" : "Saving…"}</span>
+              <span className="working-label">
+                {switching || navigating ? "Opening workspace…" : "Saving…"}
+              </span>
             ) : (
-              <><span aria-hidden="true">✓</span>{notice}</>
+              <>
+                <span aria-hidden="true">✓</span>
+                {notice}
+              </>
             )}
           </div>
         )}
         <div className="desk-page" data-view={view} key={view}>
-          {view === "Home" && guide && checklist}
           {view === "Home" && (
-            <div className="columns">
-              <section>
-                <h2>Today</h2>
-                {rows(
-                  mine.filter((t) => t.due && t.due <= today),
-                  "You’re caught up. Open My tasks to plan upcoming work.",
-                )}
-                <button onClick={() => go("My tasks")}>My tasks →</button>
-              </section>
-              <section>
-                <h2>Needs attention</h2>
-                {listRisks(risks)}
-                {blocked.length > 0 && rows(blocked)}
-                <button onClick={() => go("AI assistant")}>Ask about your work →</button>
-              </section>
-              <section>
-                <h2>Upcoming deadlines</h2>
-                {rows(
-                  sorted(open.filter((t) => t.due > today)).slice(0, 5),
-                  "Set a due date on a task to put it on your calendar.",
-                )}
-              </section>
-              <section>
-                <h2>Latest activity</h2>
-                {activity(4)}
-                <button onClick={() => go("Inbox")}>Open inbox · {unread}</button>
-              </section>
-              {future.length > 0 && (
-                <section>
-                  <h2>Upcoming meetings</h2>
-                  {notes(future.slice(0, 4))}
-                </section>
-              )}
-              {d.notes.some((n) => n.type === "Documents") && (
-                <section>
-                  <h2>Recent documents</h2>
-                  {notes(d.notes.filter((n) => n.type === "Documents").slice(0, 4))}
-                </section>
-              )}
-            </div>
+            <TodayHome
+              d={d}
+              me={me.id}
+              today={today}
+              person={person}
+              source={source}
+              go={go}
+              activity={activity(4)}
+              unread={unread}
+              guide={guide || !current ? checklist : null}
+              starters={guide ? starters : null}
+              extras={
+                <>
+                  {future.length > 0 && (
+                    <section>
+                      <h2>
+                        <CalendarDays size={18} />
+                        Upcoming meetings
+                      </h2>
+                      {notes(future.slice(0, 4))}
+                    </section>
+                  )}
+                  {d.notes.some((n) => n.type === "Documents") && (
+                    <section>
+                      <h2>
+                        <FileText size={18} />
+                        Recent documents
+                      </h2>
+                      {notes(d.notes.filter((n) => n.type === "Documents").slice(0, 4))}
+                    </section>
+                  )}
+                </>
+              }
+            />
           )}
-          {["Home", "Overview"].includes(view) && (
+          {view === "Overview" && (
             <section>
               <h2>Project progress</h2>
               {!current && <p>Start a project to track completed tasks here.</p>}
@@ -867,7 +1084,12 @@ export function PersonalWorkspaceClient({
                   <button key={p.id} className="line" onClick={() => go("Projects", p.id)}>
                     {p.title}
                     <span>
-                      {done} of {list.length} done <progress aria-label={p.title + " completion"} value={done} max={list.length || 1} />
+                      {done} of {list.length} done{" "}
+                      <progress
+                        aria-label={p.title + " completion"}
+                        value={done}
+                        max={list.length || 1}
+                      />
                     </span>
                   </button>
                 );
@@ -902,7 +1124,7 @@ export function PersonalWorkspaceClient({
           {view === "Inbox" && (
             <>
               <MailSettings key={w.id} id={w.id} />
-              <p>Your team’s changes, newest first. {unread} unread.</p>
+              <p>Your team’s changes, newest first.</p>
               {!!unread && <button onClick={() => save({ kind: "seen" })}>Mark all read</button>}
               <label>
                 Inbox view on this device
@@ -936,7 +1158,10 @@ export function PersonalWorkspaceClient({
           )}
           {view === "Calendar" && (
             <>
-              <h2>Task deadlines</h2>
+              <h2>
+                <CalendarClock size={19} />
+                Task deadlines
+              </h2>
               {rows(
                 sorted(open.filter((t) => t.due)),
                 "No deadlines yet. Open a task and choose a due date.",
@@ -949,6 +1174,43 @@ export function PersonalWorkspaceClient({
           {scope && (current ? projectPicker : noProject)}
           {view === "Projects" && current && (
             <>
+              <div className="directory" aria-label="Project directory">
+                {d.projects.map((p) => {
+                  const records = d.tasks.filter((t) => t.project === p.id),
+                    done = records.filter((t) => t.status === "Done").length;
+                  const owners = [...new Set(records.map((t) => t.owner).filter(Boolean))];
+                  const count = risks.filter((r) => r.project === p.id).length;
+                  return (
+                    <button
+                      key={p.id}
+                      aria-pressed={current.id === p.id}
+                      onClick={() => project(p.id)}
+                    >
+                      <District seed={p.id} />
+                      <span>
+                        <strong>{p.title}</strong>
+                        <small>
+                          {p.due ? "Target · " + p.due : "No target date"}
+                          {count ? " · " + count + " pending" : ""}
+                        </small>
+                      </span>
+                      <span className="owners">
+                        {owners.slice(0, 3).map((id) => (
+                          <Initial key={id} name={person(id)} />
+                        ))}
+                        {done}/{records.length} done
+                      </span>
+                      {!!records.length && (
+                        <progress
+                          aria-label={p.title + " completion"}
+                          value={done}
+                          max={records.length}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
               <h2>{current.title}</h2>
               <p>{current.body}</p>
               {current.due && <small>Target · {current.due}</small>}
@@ -985,12 +1247,16 @@ export function PersonalWorkspaceClient({
                       key={status}
                       data-drop={dropTarget === status}
                       onDragOver={(e) => {
-                        if (busy || !e.dataTransfer.types.includes("application/x-strata-card")) return;
+                        if (busy || !e.dataTransfer.types.includes("application/x-strata-card"))
+                          return;
                         e.preventDefault();
                         setDropTarget(status);
                       }}
                       onDragLeave={(e) => {
-                        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
+                        if (
+                          !(e.relatedTarget instanceof Node) ||
+                          !e.currentTarget.contains(e.relatedTarget)
+                        )
                           setDropTarget("");
                       }}
                       onDrop={(e) => {
@@ -1003,7 +1269,12 @@ export function PersonalWorkspaceClient({
                           void save({ ...t, kind: "task", status: status as Task["status"] }, t);
                       }}
                     >
-                      <small>{status}<span className="lane-count" aria-hidden="true">{tasks.filter(t=>t.status===status).length}</span></small>
+                      <small>
+                        {status}
+                        <span className="lane-count" aria-hidden="true">
+                          {tasks.filter((t) => t.status === status).length}
+                        </span>
+                      </small>
                       {tasks
                         .filter((t) => t.status === status)
                         .map((t) => (
@@ -1020,9 +1291,15 @@ export function PersonalWorkspaceClient({
                               {t.key} · {t.priority}
                             </small>
                             <b>{t.title}</b>
+                            {t.after.length > 0 && (
+                              <small>
+                                <GitBranch size={14} /> {t.after.length} dependencies
+                              </small>
+                            )}
                             {t.parent && <p>Part of {find(t.parent)?.title}</p>}
                             <p>
-                              {person(t.owner)} · {t.due || "No date"}
+                              <Initial name={person(t.owner)} /> {person(t.owner)} ·{" "}
+                              {t.due || "No date"}
                             </p>
                           </button>
                         ))}
@@ -1060,6 +1337,7 @@ export function PersonalWorkspaceClient({
                   : "Write a project brief or capture a decision for the team."}
               </p>
               <button className="primary" onClick={() => show(view)}>
+                <Plus size={16} />
                 New {view === "Meetings" ? "meeting" : "document"}
               </button>
               {notes(d.notes.filter((n) => n.project === current.id && n.type === view))}
@@ -1075,9 +1353,15 @@ export function PersonalWorkspaceClient({
           )}
           {view === "Approvals" && (
             <>
-              <h2>Suggested changes</h2>
+              <h2>
+                <GitBranch size={18} />
+                Suggested changes
+              </h2>
               {listRisks(risks)}
-              <h2>Change history</h2>
+              <h2>
+                <History size={18} />
+                Change history
+              </h2>
               {d.risks.some((r) => r.state !== "Pending") ? (
                 listRisks(d.risks.filter((r) => r.state !== "Pending"))
               ) : (
@@ -1096,7 +1380,9 @@ export function PersonalWorkspaceClient({
               {w.role === "owner" && <TeamAccess key={String(modal)} id={w.id} members={members} />}
               {members.map((m) => (
                 <div key={m.id} className="line">
-                  {m.name}
+                  <span>
+                    <Initial name={m.name} /> {m.name}
+                  </span>
                   <small>
                     {m.active ? "Active recently · " : ""}
                     {m.role}
@@ -1107,15 +1393,19 @@ export function PersonalWorkspaceClient({
           )}
           {view === "Integrations" && (
             <>
-              <h2>Workspace services</h2>
+              <h2>
+                <Plug size={19} />
+                Workspace services
+              </h2>
               <p>
-                Gemini · {ai ? "Configured for brief drafting and questions" : "Not configured"}
+                <Sparkles size={18} /> AI assistant ·{" "}
+                {ai ? "Ready for drafting plans and answering questions" : "Not set up yet"}
               </p>
               <p>
-                Updates ·{" "}
+                <History size={18} /> Live updates ·{" "}
                 {live
-                  ? "Connected via WebSocket · Ably"
-                  : "Periodic refresh while the workspace is open"}
+                  ? "Connected — changes appear automatically"
+                  : "Refreshes periodically while this page is open"}
               </p>
               {current && (
                 <Connections
@@ -1155,13 +1445,19 @@ export function PersonalWorkspaceClient({
           )}
         </div>
       </main>
-      <dialog ref={dialog} onCancel={close} aria-label={modal || "Workspace"} data-lenis-prevent>
+      <dialog
+        data-kind={modal}
+        ref={dialog}
+        onCancel={close}
+        aria-label={modal || "Workspace"}
+        data-lenis-prevent
+      >
         <button className="dismiss" aria-label="Close" onClick={close}>
           <X size={16} />
         </button>
         {error && <p role="alert">{error}</p>}
         {pending && <p>There are newer changes. Close this window to load them before saving.</p>}
-        <fieldset disabled={busy} key={modal}>
+        <fieldset disabled={busy} aria-busy={busy} key={modal}>
           {modal === "Project" && <ProjectForm save={save} ai={ai} url={url} sample={sample} />}
           {modal === "Task" && current && (
             <TaskForm
@@ -1187,7 +1483,7 @@ export function PersonalWorkspaceClient({
           {modal === "Read" && doc && (
             <>
               <h2>{doc.title}</h2>
-              <p>{doc.body || "No notes yet."}</p>
+              <p className="reading">{doc.body || "No notes yet."}</p>
               {doc.versions.length > 0 && (
                 <details>
                   <summary>Earlier versions</summary>
@@ -1360,10 +1656,32 @@ export function PersonalWorkspaceClient({
                 {risk.state} · {d.projects.find((p) => p.id === risk.project)?.title}
               </small>
               <h2>What will be affected?</h2>
-              <p>
+              <strong>
+                {risk.changes.length} date {risk.changes.length === 1 ? "change" : "changes"} ·{" "}
+                {risk.state}
+              </strong>
+              {pending && (
+                <p role="alert">
+                  This review may be out of date. Close it to refresh before deciding.
+                </p>
+              )}
+              <blockquote className="quote">
+                <MessageSquare size={18} />
                 {person(d.messages.find((m) => m.id === risk.messageId)?.actor || "")} reported “
                 {risk.body}”
-              </p>
+              </blockquote>
+              <ChangeMap
+                key={"path-" + risk.id}
+                nodes={risk.changes.map((change) => {
+                  const task = find(change.id);
+                  return {
+                    ...change,
+                    name: task?.title ?? change.id,
+                    owner: person(task?.owner ?? ""),
+                    after: task?.after ?? [],
+                  };
+                })}
+              />
               <p>
                 {find(risk.task)?.title} is expected on {risk.until}.{" "}
                 {risk.changes.length === 2
@@ -1372,7 +1690,7 @@ export function PersonalWorkspaceClient({
                 {risk.reviewer ? "Reviewed by " + person(risk.reviewer) : ""}
               </p>
               {risk.recovery && <p>{risk.recovery.reason}</p>}
-              {risk.state === "Pending" && (
+              {risk.state === "Pending" && !pending && (
                 <Planner
                   key={risk.id}
                   tasks={d.tasks}
@@ -1386,14 +1704,23 @@ export function PersonalWorkspaceClient({
                 />
               )}
               {risk.changes.map((c) => (
-                <div className="line" key={c.id}>
-                  {find(c.id)?.title}
-                  <b>
-                    {c.from || "No date"} → {c.to}
-                  </b>
+                <div className="date-change" key={c.id}>
+                  <b>{find(c.id)?.title || "Task no longer available"}</b>
+                  <span>
+                    Original deadline <strong>{c.from || "No date"}</strong>
+                  </span>
+                  <span>
+                    Suggested deadline <strong>{c.to || "No date"}</strong>
+                  </span>
                 </div>
               ))}
-              <button onClick={() => source(risk.messageId)}>Open source discussion</button>
+              {d.messages.some((m) => m.id === risk.messageId && m.project === risk.project) ? (
+                <button className="record-source" onClick={() => source(risk.messageId)}>
+                  Open source discussion
+                </button>
+              ) : (
+                <p>Source discussion unavailable.</p>
+              )}
               {risk.decisions?.length && (
                 <details>
                   <summary>Decision history · {risk.decisions.length} steps</summary>
@@ -1440,6 +1767,7 @@ export function PersonalWorkspaceClient({
                 </details>
               )}
               {risk.state === "Pending" &&
+                !pending &&
                 (admin ? (
                   <>
                     <p>
@@ -1478,7 +1806,7 @@ export function PersonalWorkspaceClient({
                     </form>
                   </>
                 ) : (
-                  <p>An owner or admin can review this change.</p>
+                  <p>View only. An owner or admin must decide on this change.</p>
                 ))}
             </>
           )}
@@ -1508,7 +1836,11 @@ export function PersonalWorkspaceClient({
             />
           )}
         </fieldset>
-        {busy && <p className="save-feedback working-label" role="status">Saving…</p>}
+        {busy && (
+          <p className="save-feedback working-label" role="status">
+            Saving…
+          </p>
+        )}
       </dialog>
       <WorkspaceSpotlightTour
         open={tourOpen}

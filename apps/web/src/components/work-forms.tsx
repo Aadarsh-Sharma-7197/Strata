@@ -86,14 +86,14 @@ export function ProjectForm({
         </button>
         {ai && (
           <button type="button" disabled={busy || body.trim().length < 5} aria-busy={busy} onClick={generate}>
-            {busy ? "Drafting…" : "Send brief to Gemini"}
+            {busy ? "Drafting…" : "Draft tasks with AI"}
           </button>
         )}
       </div>
       <p>
         {ai
-          ? "Only the brief goes to Google. Free-tier content may be used to improve products. Leave out sensitive details."
-          : "AI planning requires a configured Gemini model. The editable template works offline from AI."}
+          ? "Write a short description (at least 5 characters) to draft tasks. Only this brief is shared with Google's AI service, which may use free-tier inputs to improve its products. Leave out sensitive details."
+          : "AI planning isn't connected right now. Use the launch template or add tasks manually."}
       </p>
       {status && <p role="alert">{status}</p>}
       {busy && !plan.length && <PendingRows />}
@@ -158,7 +158,13 @@ export function TaskForm({
   self: string;
 }) {
   const [title, rename] = useState(task?.title ?? "");
+  const [dueDate, setDueDate] = useState(task?.due ?? "");
   const [meaning, showMeaning] = useState({ query: "", text: "" });
+  const quickDate = (daysAhead: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
   async function compare() {
     const q = title.trim();
     showMeaning({ query: q, text: "Comparing task meanings..." });
@@ -245,8 +251,9 @@ export function TaskForm({
           </small>
         )}
       </label>
+      {title.trim().length < 3 && <p>Enter at least 3 characters to check for similar tasks.</p>}
       <button type="button" disabled={title.trim().length < 3} onClick={compare}>
-        Compare by meaning
+        Check for similar tasks
       </button>
       {meaning.query === title.trim() && meaning.text && <p role="status">{meaning.text}</p>}
       <label>
@@ -267,10 +274,31 @@ export function TaskForm({
         </label>
         <label>
           Due date
-          <input type="date" name="due" defaultValue={task?.due} />
+          <input
+            type="date"
+            name="due"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+          />
+          <span className="actions" style={{ marginTop: 4 }}>
+            <button type="button" onClick={() => setDueDate(quickDate(0))}>
+              Today
+            </button>
+            <button type="button" onClick={() => setDueDate(quickDate(1))}>
+              Tomorrow
+            </button>
+            <button type="button" onClick={() => setDueDate(quickDate(7))}>
+              Next week
+            </button>
+            {dueDate && (
+              <button type="button" onClick={() => setDueDate("")}>
+                Clear
+              </button>
+            )}
+          </span>
         </label>
         <label>
-          Remaining working days
+          Estimated workdays
           <input
             type="number"
             min={1}
@@ -416,7 +444,7 @@ export function NoteForm({
               disabled={recording}
               onChange={(e) => grant(e.target.checked)}
             />{" "}
-            I have permission to send this recording to Gemini for transcription.
+            I have permission to send this recording to Google&apos;s AI service for transcription.
           </label>
           <button
             type="button"
@@ -467,7 +495,7 @@ export function NoteForm({
               }
             }}
           >
-            {resume ? "Resume transcription" : "Transcribe with Gemini"}
+            {resume ? "Resume transcription" : "Transcribe recording"}
           </button>
           {recording&&<button type="button" onClick={()=>controller.current?.abort()}>Stop transcription</button>}<p role="status">{info}</p>
         </details>

@@ -47,6 +47,8 @@ export default async function TimelinePage({
         workspaceId={workspaceId}
         projectId={projectId}
         projectName={project.name}
+        timezone={project.calendar.timezone}
+        signalId={store.listProposals(ctx,projectId).find(p=>p.status==="awaiting_review" && p.signalId)?.signalId}
         targetReleaseDate={formatShortDate(project.targetReleaseDate)}
       />
       <TimelineClient

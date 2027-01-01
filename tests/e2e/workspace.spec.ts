@@ -26,7 +26,9 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   const screenshot = async (name: string) => {
     if (process.env.STRATA_CAPTURE) {
       await page.waitForTimeout(850);
-      await page.screenshot({ path: "docs/review/" + name + "-" + info.project.name + ".png" });
+      const dir = process.env.STRATA_CAPTURE === "studio" ? "test-results/clarity-studio/" : "docs/review/";
+      await page.mouse.move(0,0);
+      await page.screenshot({ path: dir + name + "-" + info.project.name + ".png" });
     }
   };
   const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
@@ -184,6 +186,9 @@ test("a team can join, assign, discuss, approve and recover their work", async (
     path: "test-results/graph-" + info.project.name + ".png",
     animations: "disabled",
   });
+  // The owner just edited dependencies. Start this write from the accepted revision,
+  // even when the second browser has not received its next polling interval.
+  await peer.reload();
   await nav("My tasks", peer);
   await peer.getByText("Backend API", { exact: true }).first().click({ timeout: 30000 });
   await button(peer, "Comment or report delay").click();
@@ -193,6 +198,16 @@ test("a team can join, assign, discuss, approve and recover their work", async (
   await expect(button(peer, "Approve dates")).toHaveCount(0);
   await peer.close();
   await page.reload();
+  await nav("Home");
+  const review = page.locator(".daily-lead").getByRole("button", { name: "Review impact" });
+  await expect(review).toBeVisible();
+  await screenshot("signed-today");
+  await review.click();
+  await expect(box.getByText("Impact path")).toBeVisible();
+  await box.locator(".change-map button").last().click();
+  await expect(box.locator(".change-map button").last()).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(review).toBeVisible();
   await nav("Approvals");
   await click("Load activity");
   await expect(page.getByText(/Message and delay check · Completed/).first()).toBeVisible();

@@ -3,9 +3,10 @@ import Link from "next/link";
 import { getStore } from "@strata/db";
 import { getCurrentUserId } from "@/lib/auth";
 import { StatusPill } from "@strata/ui";
+import { humanDate, humanDocKind } from "@/lib/ux-copy";
 
 export const metadata = {
-  title: "Docs",
+  title: "Documents",
 };
 
 export default async function DocsPage({ params }: { params: Promise<{ workspaceId: string }> }) {
@@ -21,10 +22,10 @@ export default async function DocsPage({ params }: { params: Promise<{ workspace
     <div className="max-w-[1160px] space-y-6">
       <div>
         <span className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
-          Knowledge library · Versioned records
+          Team knowledge · Saved history
         </span>
         <h1 className="mt-1 text-[32px] font-normal tracking-[-0.04em] text-ink">
-          Docs & runbooks
+          Documents
         </h1>
       </div>
 
@@ -34,8 +35,8 @@ export default async function DocsPage({ params }: { params: Promise<{ workspace
           className="block border border-ink bg-ink p-6 text-paper hover:bg-[#16201C]"
         >
           <div className="flex items-center gap-2">
-            <StatusPill tone="brief" label={featured.kind} />
-            <span className="font-mono text-[11px] text-[#9FB0A7]">v{featured.version}</span>
+            <StatusPill tone="brief" label={humanDocKind(featured.kind)} />
+            <span className="font-mono text-[11px] text-[#9FB0A7]">Version {featured.version}</span>
           </div>
           <h2 className="mt-3 text-[26px] font-normal tracking-[-0.03em]">{featured.title}</h2>
           <p className="mt-2 max-w-[68ch] line-clamp-2 text-[14px] text-[#CBD6D0]">
@@ -52,14 +53,14 @@ export default async function DocsPage({ params }: { params: Promise<{ workspace
             className="flex flex-col justify-between border border-rule bg-paper p-5 hover:border-ink"
           >
             <div>
-              <StatusPill tone={d.kind === "runbook" ? "work" : "evidence"} label={d.kind} />
+              <StatusPill tone={d.kind === "runbook" ? "work" : "evidence"} label={humanDocKind(d.kind)} />
               <h3 className="mt-3 text-[18px] font-medium text-ink">{d.title}</h3>
               <p className="mt-1.5 line-clamp-3 text-[13px] text-muted">
                 {d.content.replace(/#+/g, "").trim()}
               </p>
             </div>
             <div className="mt-4 font-mono text-[11px] text-muted">
-              v{d.version} · {d.updatedAt.slice(0, 10)}
+              Version {d.version} · Updated {humanDate(d.updatedAt)}
             </div>
           </Link>
         ))}

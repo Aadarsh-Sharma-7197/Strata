@@ -59,7 +59,7 @@ export function Timeline({
         aria-label="Gantt schedule"
       >
         <div style={{ width: width + 170, position: "relative" }}>
-          <div style={{ marginLeft: 170, height: 32 }}>
+          <div className="schedule-axis" style={{ marginLeft: 170, height: 32 }}>
             {Array.from({ length: Math.ceil(length / stride) }, (_, i) => (
               <small key={i} style={{ position: "absolute", left: 170 + i * stride * unit }}>
                 {workingDate(today, i * stride)}
@@ -85,7 +85,7 @@ export function Timeline({
                       <path
                         key={p}
                         d={`M${x - 2} ${j * 56 + 28} V${y} H${r.start * unit + 1}`}
-                        stroke="#788981"
+                        stroke="#52675e"
                         fill="none"
                         strokeWidth="2"
                       />
@@ -109,7 +109,7 @@ export function Timeline({
             return (
               <button
                 key={key}
-                className="chart-row"
+                className="chart-row" aria-label={task.title+", "+workingDate(today,r.start)+" to "+workingDate(today,r.end-1)+", "+(r.float?r.float+" days slack":"Critical")}
                 onClick={() => open(task)}
                 title={
                   task.title +

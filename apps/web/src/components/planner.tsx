@@ -62,11 +62,11 @@ export function Planner({
     <details className="recovery">
       <summary>Compare recovery plans</summary>
       <p>
-        Evidence · {root.key} moves from {root.due} to {risk.until}.{" "}
+        Why this was suggested · {root.key} moves from {root.due} to {risk.until}.{" "}
         {risk.body.toLowerCase().includes(root.key.toLowerCase())
-          ? "Higher confidence in task match based on the explicit task key."
-          : "Task match needs confirmation. Check the linked discussion."}{" "}
-        Dates follow saved links and weekday estimates. The reported delay is unverified.
+          ? "Matched directly from the task key mentioned in the message."
+          : "Please confirm this is the right task in the linked discussion."}{" "}
+        Dates follow connected tasks across weekdays. The reported delay is not yet confirmed.
       </p>
       <strong>Accept delay · last dated work {last}</strong>
       <label>
@@ -189,16 +189,16 @@ export function Intelligence({
               <b>{p.title}</b>
               <span>
                 {tasks.length
-                  ? critical.length + " critical · earliest " + finish
-                  : "No remaining estimates"}
+                  ? critical.length + " key tasks · earliest " + finish
+                  : "No time estimates yet"}
               </span>
               <span>
                 {issue
-                  ? "Review " + issue.changes.length + " proposed dates"
+                  ? "Review " + issue.changes.length + " suggested dates"
                   : urgent
                     ? "Check " + urgent + " blocked or overdue tasks"
                     : tasks.length
-                      ? "Review critical path"
+                      ? "See key tasks"
                       : "Open project"}{" "}
                 ↗
               </span>

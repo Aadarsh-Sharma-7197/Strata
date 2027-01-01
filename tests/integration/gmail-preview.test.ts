@@ -110,7 +110,7 @@ it.each(["cancel", "empty", "denied", "expired"] as const)(
         ? /Google access was not granted/
         : mode === "empty"
           ? /No records found/
-          : /Provider unavailable/,
+          : /We couldn't connect to this service right now/,
     );
     expect(request).toHaveBeenCalledTimes(mode === "cancel" ? 0 : 1);
     expect(data.notes).toHaveLength(0);

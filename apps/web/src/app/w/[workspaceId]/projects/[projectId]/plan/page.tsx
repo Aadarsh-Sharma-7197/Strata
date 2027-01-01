@@ -6,7 +6,7 @@ import { ProjectTabs } from "@/components/project-tabs";
 import { BriefPlannerClient } from "@/components/brief-planner-client";
 
 export const metadata = {
-  title: "Brief Planner",
+  title: "Plan with AI",
 };
 
 export default async function BriefPlannerPage({
@@ -31,6 +31,8 @@ export default async function BriefPlannerPage({
         workspaceId={workspaceId}
         projectId={projectId}
         projectName={project.name}
+        timezone={project.calendar.timezone}
+        signalId={store.listProposals(ctx,projectId).find(p=>p.status==="awaiting_review" && p.signalId)?.signalId}
         targetReleaseDate={formatShortDate(project.targetReleaseDate)}
       />
       <BriefPlannerClient workspaceId={workspaceId} projectId={projectId} />

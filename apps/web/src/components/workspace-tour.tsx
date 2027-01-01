@@ -443,7 +443,7 @@ export function HelpGuidesContent({
     },
     {
       q: "What is real vs sample data?",
-      a: "Everything inside your personal workspace is saved to MongoDB. The public /demo and /tour routes use isolated sample data and never touch your real projects.",
+      a: "Everything inside your personal workspace is saved to your account. The public interactive demo and tour use separate sample data and never touch your real projects.",
     },
   ];
 

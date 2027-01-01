@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import type { Message, Thread, User } from "@strata/contracts";
 import { AvatarCircle, LiquidHeartButton, PrimaryButton, StatusPill } from "@strata/ui";
+import { humanDate, humanizeError } from "@/lib/ux-copy";
 
 export function DiscussionClient({
   workspaceId,
@@ -50,19 +51,22 @@ export function DiscussionClient({
       );
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.error?.message ?? "Failed to send message.");
+        setError(humanizeError(data?.error?.message, "We couldn't send your message. Please try again.", res.status));
         return;
       }
       setMessages((prev) => [...prev, data.message as Message]);
       setText("");
       if (data.signal) {
         setNotice({
-          text: `Signal detected (${data.signal.intent}): ${data.signal.reason}`,
+          text:
+            data.signal.intent === "delay_report"
+              ? `A potential delay was found: ${data.signal.reason}`
+              : `Update noted: ${data.signal.reason}`,
           signalId: data.signal.intent === "delay_report" ? data.signal.id : undefined,
         });
       }
-    } catch {
-      setError("Network error — message not sent.");
+    } catch (err) {
+      setError(humanizeError(err, "We couldn't send your message. Check your connection and try again."));
     } finally {
       setSending(false);
     }
@@ -107,8 +111,8 @@ export function DiscussionClient({
             </button>
           ))}
         </div>
-        <div className="mt-4 border-t border-rule px-2 pt-3 font-mono text-[10px] uppercase text-muted">
-          Realtime: Presence unavailable (manual refresh mode)
+        <div className="mt-4 border-t border-rule px-2 pt-3 text-[11px] text-muted">
+          Refresh the page to see new replies from teammates.
         </div>
       </aside>
 
@@ -117,7 +121,7 @@ export function DiscussionClient({
           <h2 className="text-[16px] font-medium text-ink">
             {threads.find((t) => t.id === activeThreadId)?.title ?? "Discussion"}
           </h2>
-          <StatusPill tone="evidence" label="Local sample thread" />
+          <StatusPill tone="evidence" label="Sample thread" />
         </div>
 
         <div className="flex-1 divide-y divide-rule px-5">
@@ -136,10 +140,10 @@ export function DiscussionClient({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[14px] font-medium text-ink">
-                      {author?.name ?? m.authorId}
+                      {author?.name ?? "Team member"}
                     </span>
                     <span className="font-mono text-[11px] text-muted">
-                      {m.createdAt.slice(0, 10)} · #{m.cursor}
+                      {humanDate(m.createdAt)}
                     </span>
                   </div>
                   <p className="mt-1 text-[14px] leading-relaxed text-ink">{m.text}</p>
@@ -164,7 +168,7 @@ export function DiscussionClient({
                 href={`/w/${workspaceId}/projects/${projectId}/impact/${notice.signalId}`}
                 className="font-mono text-[11px] uppercase text-impact underline"
               >
-                Open impact review →
+                Open review →
               </Link>
             ) : null}
           </div>

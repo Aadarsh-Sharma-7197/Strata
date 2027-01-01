@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import type { PlanDraftOutput } from "@strata/ai";
 import { GUEST_CHECKOUT_BRIEF } from "@strata/fixtures";
 import { ProgressActionButton, StatusPill, SuccessNotice } from "@strata/ui";
+import { humanizeError } from "@/lib/ux-copy";
 
 export function BriefPlannerClient({
   workspaceId,
@@ -35,12 +36,12 @@ export function BriefPlannerClient({
       );
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.error?.message ?? "Failed to draft plan.");
+        setError(humanizeError(data?.error?.message, "We couldn't build a draft plan. Please try again.", res.status));
         return;
       }
       setDraft(data.draft as PlanDraftOutput);
-    } catch {
-      setError("Network error while drafting plan.");
+    } catch (err) {
+      setError(humanizeError(err, "We couldn't reach the planner. Check your connection and try again."));
     } finally {
       setLoading(false);
     }
@@ -60,7 +61,7 @@ export function BriefPlannerClient({
         <section className="flex flex-col gap-3 border border-rule bg-paper p-5">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
-              01 · Source brief (rev 1)
+              Your project brief
             </span>
             <span className="font-mono text-[11px] text-muted">
               {briefText.trim().split(/\s+/).filter(Boolean).length} words
@@ -84,26 +85,26 @@ export function BriefPlannerClient({
             <ProgressActionButton
               idleLabel="Draft plan"
               loading={loading}
-              stageLabel="Analyzing brief…"
+              stageLabel="Reading your brief…"
               onClick={runDraft}
             />
-            <StatusPill tone="evidence" label="Fixture replay" />
+            <StatusPill tone="evidence" label="Sample plan" />
           </div>
           <p className="text-[12px] text-muted">
-            Exact known Guest Checkout brief triggers labeled fixture replay. Unrelated text opens
-            manual decomposition (never fakes a canonical plan).
+            The pre-filled Guest Checkout brief shows an example plan. For any other brief, you can
+            review the draft and adjust tasks yourself.
           </p>
         </section>
 
         <section className="border border-rule bg-paper p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3">
             <span className="font-mono text-[11px] uppercase tracking-[0.045em] text-muted">
-              02 · Proposed plan & duplicate review
+              Suggested plan & questions
             </span>
             {draft ? (
               <StatusPill
                 tone={draft.isFixtureReplay ? "brief" : "neutral"}
-                label={draft.modelLabel}
+                label={draft.isFixtureReplay ? "Sample plan" : draft.modelLabel}
               />
             ) : null}
           </div>
@@ -125,12 +126,12 @@ export function BriefPlannerClient({
               {draft.openQuestions.length > 0 ? (
                 <div className="space-y-2 border border-evidence-side/40 bg-evidence-tint p-4">
                   <div className="font-mono text-[11px] uppercase tracking-[0.045em] text-ink">
-                    Open questions ({draft.openQuestions.length}) — human decision required
+                    Open questions ({draft.openQuestions.length}) — please confirm
                   </div>
                   {draft.openQuestions.map((oq) => (
                     <div key={oq.id} className="border-t border-evidence-side/20 pt-2">
                       <p className="text-[14px] font-medium text-ink">{oq.question}</p>
-                      <p className="mt-0.5 text-[12px] text-muted">Source: “{oq.evidenceQuote}”</p>
+                      <p className="mt-0.5 text-[12px] text-muted">From your brief: “{oq.evidenceQuote}”</p>
                       <input
                         value={answers[oq.id] ?? ""}
                         onChange={(e) =>
@@ -198,7 +199,7 @@ export function BriefPlannerClient({
                           {t.targetFinish ?? (t.durationDays ? `${t.durationDays}d` : "Est. open")}
                         </span>
                       </div>
-                      <p className="mt-1 text-[12px] text-muted">Evidence: “{t.evidenceQuote}”</p>
+                      <p className="mt-1 text-[12px] text-muted">From your brief: “{t.evidenceQuote}”</p>
                     </div>
                   ))}
                 </div>

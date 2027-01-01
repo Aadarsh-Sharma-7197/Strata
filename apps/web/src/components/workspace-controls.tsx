@@ -30,17 +30,17 @@ export function Controls({ url, owner, data }: { url: string; owner: boolean; da
   }, [url]);
   return (
     <section>
-      <h2>Service status</h2>
+      <h2>Usage & account</h2>
       {stats ? (
         <>
           <p>
-            Personal AI requests today · {stats.used} of {stats.limit}. Resets at midnight UTC.{" "}
-            {stats.atLimit ? "Shared AI allowance exhausted." : ""}
+            Personal AI requests today · {stats.used} of {stats.limit}. Resets daily.{" "}
+            {stats.atLimit ? "Today's shared AI allowance has been reached." : ""}
           </p>
           {owner && (
             <p>
-              Failed workspace operations in the past 24 hours · {stats.failures}. See Approvals for
-              details.
+              Actions that couldn&apos;t finish in the past 24 hours · {stats.failures}. Check
+              Approvals for details.
             </p>
           )}
         </>

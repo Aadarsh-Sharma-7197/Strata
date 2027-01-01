@@ -6,6 +6,7 @@ import { commit, root, restore } from "./revisions";
 import { records } from "./retrieval";
 import { syncRecords } from "./record-index";
 import "server-only";
+import { restoreChange, type Inverse } from "./assistant-operations";
 import { getMongoDb, assertWorkspaceMember, listUserProjects, listUserTasks } from "@strata/db";
 import { empty, apply, type Action, type Data, type Member } from "./team";
 import { StrataError } from "@strata/contracts";
@@ -89,10 +90,11 @@ export async function readData(workspaceId: string, userId: string) {
 export async function writeData(
   workspaceId: string,
   userId: string,
-  action: Action,
+  action: Action | { kind: "assistantUndo"; undo: Inverse },
   version?: number,
+  check?: (proposed: Data, created: string) => boolean,
 ) {
-  const { members } = await access(workspaceId, userId);
+  const { members, workspace } = await access(workspaceId, userId);
   const actor = members.find((m) => m.id === userId);
   if (!actor) throw new Error("Membership required.");
   const db = await getMongoDb();
@@ -105,7 +107,19 @@ export async function writeData(
     const previous = records(data);
     let created;
     try {
-      created = apply(data, action, actor, members);
+      if (
+        (check || action.kind === "assistantUndo") &&
+        (!["owner", "admin"].includes(actor.role) ||
+          version === undefined ||
+          !activeRun(workspaceId))
+      )
+        throw Error("An authorized assistant decision is required.");
+      created =
+        action.kind === "assistantUndo"
+          ? restoreChange(data, action.undo, actor, members)
+          : apply(data, action, actor, members, workspace.timezone);
+      if (check && !check(data, created))
+        throw Error("Verification failed. No changes were committed.");
       const runId = activeRun(workspaceId);
       if (runId && action.kind !== "seen" && data.history[0]) data.history[0].id = runId;
     } catch (error) {
